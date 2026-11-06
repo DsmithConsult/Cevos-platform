@@ -10,6 +10,12 @@ const FIELD_LABELS = {
   motorPositionIn: "Motor position",
 };
 
+const AXLE_RATING_FIELDS = {
+  frontAxleRatingLb: "Front axle rating",
+  rearAxleRatingLb: "Rear axle rating",
+  grossVehicleWeightRatingLb: "Gross vehicle weight rating",
+};
+
 const parseNumber = (value) => {
   if (value === "" || value === null || value === undefined) return null;
   const parsed = Number(value);
@@ -20,12 +26,21 @@ export const getWeightBalanceEstimate = (inputs) => {
   const values = Object.fromEntries(
     Object.keys(FIELD_LABELS).map((field) => [field, parseNumber(inputs?.[field])])
   );
+  const axleRatings = Object.fromEntries(
+    Object.keys(AXLE_RATING_FIELDS).map((field) => [field, parseNumber(inputs?.[field])])
+  );
   const missing = Object.entries(FIELD_LABELS)
     .filter(([field]) => values[field] === null
       && !(field === "removedDrivetrainPositionIn" && values.removedDrivetrainWeightLb === 0))
     .map(([, label]) => label);
 
   const errors = [];
+  for (const [field, label] of Object.entries(AXLE_RATING_FIELDS)) {
+    if (inputs?.[field] !== "" && inputs?.[field] !== null && inputs?.[field] !== undefined
+        && (axleRatings[field] === null || axleRatings[field] <= 0)) {
+      errors.push(`${label} must be a positive number when provided.`);
+    }
+  }
   if (values.vehicleWeightLb <= 0) errors.push("Vehicle curb weight must be greater than zero.");
   if (values.frontAxleWeightLb <= 0 || values.frontAxleWeightLb >= values.vehicleWeightLb) {
     errors.push("Front axle scale weight must be greater than zero and less than vehicle curb weight.");
@@ -88,6 +103,12 @@ export const getWeightBalanceEstimate = (inputs) => {
   }
 
   const estimatedVehicleWeightLb = frontAxleLoadLb + rearAxleLoadLb;
+  const assessRating = (loadLb, ratingLb) => ratingLb === null ? null : {
+    ratingLb,
+    loadPercent: loadLb / ratingLb * 100,
+    differenceLb: ratingLb - loadLb,
+    exceedsRating: loadLb > ratingLb,
+  };
   return {
     status: "calculated",
     frontAxleLoadLb,
@@ -95,12 +116,23 @@ export const getWeightBalanceEstimate = (inputs) => {
     estimatedVehicleWeightLb,
     frontAxlePercent: frontAxleLoadLb / estimatedVehicleWeightLb * 100,
     rearAxlePercent: rearAxleLoadLb / estimatedVehicleWeightLb * 100,
+    axleRatings: {
+      front: assessRating(frontAxleLoadLb, axleRatings.frontAxleRatingLb),
+      rear: assessRating(rearAxleLoadLb, axleRatings.rearAxleRatingLb),
+    },
+    grossVehicleWeightRating: assessRating(
+      estimatedVehicleWeightLb,
+      axleRatings.grossVehicleWeightRatingLb
+    ),
   };
 };
 
 export const EMPTY_WEIGHT_BALANCE_INPUTS = Object.freeze({
   vehicleWeightLb: "",
   frontAxleWeightLb: "",
+  frontAxleRatingLb: "",
+  rearAxleRatingLb: "",
+  grossVehicleWeightRatingLb: "",
   wheelbaseIn: "",
   removedDrivetrainWeightLb: "",
   removedDrivetrainPositionIn: "",

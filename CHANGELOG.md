@@ -8,6 +8,14 @@ The format is based on Keep a Changelog and follows Semantic Versioning principl
 
 # [Unreleased]
 
+### Added
+
+- Optional preliminary axle-rating and GVWR comparisons based on user-entered ratings
+
+### Changed
+
+- Weight-balance guidance and PDF reports explicitly distinguish rating comparisons from engineering or compliance determinations
+
 # [0.3.0] - 2026-11-06
 
 ### Added

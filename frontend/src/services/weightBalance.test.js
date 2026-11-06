@@ -59,6 +59,52 @@ test("rejects invalid baseline axle weights", () => {
   ));
 });
 
+test("compares estimated axle loads only with positive user-entered ratings", () => {
+  const result = getWeightBalanceEstimate({
+    ...completeInputs,
+    frontAxleRatingLb: "2500",
+    rearAxleRatingLb: "2500",
+  });
+  const invalid = getWeightBalanceEstimate({
+    ...completeInputs,
+    frontAxleRatingLb: "0",
+  });
+  const malformed = getWeightBalanceEstimate({
+    ...completeInputs,
+    rearAxleRatingLb: "unknown",
+  });
+  const invalidGrossRating = getWeightBalanceEstimate({
+    ...completeInputs,
+    grossVehicleWeightRatingLb: "0",
+  });
+
+  assert.equal(result.status, "calculated");
+  assert.equal(result.axleRatings.front.exceedsRating, true);
+  assert.ok(Math.abs(result.axleRatings.front.differenceLb - (-100)) < 1e-9);
+  assert.equal(result.axleRatings.rear.exceedsRating, false);
+  assert.ok(Math.abs(result.axleRatings.rear.differenceLb - 500) < 1e-9);
+  assert.equal(invalid.status, "invalid");
+  assert.ok(invalid.errors.includes("Front axle rating must be a positive number when provided."));
+  assert.equal(malformed.status, "invalid");
+  assert.ok(malformed.errors.includes("Rear axle rating must be a positive number when provided."));
+  assert.equal(invalidGrossRating.status, "invalid");
+  assert.ok(invalidGrossRating.errors.includes(
+    "Gross vehicle weight rating must be a positive number when provided."
+  ));
+});
+
+test("compares estimated vehicle weight with an optional user-entered GVWR", () => {
+  const result = getWeightBalanceEstimate({
+    ...completeInputs,
+    grossVehicleWeightRatingLb: "4500",
+  });
+
+  assert.equal(result.status, "calculated");
+  assert.equal(result.grossVehicleWeightRating.exceedsRating, true);
+  assert.equal(result.grossVehicleWeightRating.loadPercent, 4600 / 4500 * 100);
+  assert.equal(result.grossVehicleWeightRating.differenceLb, -100);
+});
+
 test("includes added components at their entered longitudinal positions", () => {
   const result = getWeightBalanceEstimate({
     ...completeInputs,

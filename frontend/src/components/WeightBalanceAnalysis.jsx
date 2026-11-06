@@ -51,8 +51,9 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
       <h2 id="weight-balance-heading">Weight-Balance Planning</h2>
       <p>
         Enter measured vehicle data and verified component weights. Axle loads use a
-        static, two-axle moment calculation and do not assess axle ratings, suspension,
-        occupants, other conversion parts, or dynamic loads.
+        static, two-axle moment calculation. Optional axle-rating and GVWR comparisons
+        use only the values you enter; CEVOS does not verify ratings or determine compliance.
+        Suspension, occupants, other conversion parts, and dynamic loads are not assessed.
       </p>
       <div className="weight-balance-fields">
         {FIELDS.map(({ key, label, help }) => (
@@ -68,6 +69,27 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
               aria-describedby={`weight-balance-help-${key}`}
             />
             <span id={`weight-balance-help-${key}`}>{fieldHelp[key] || help}</span>
+          </label>
+        ))}
+        {[
+          ["frontAxleRatingLb", "Front axle rating (lb, optional)"],
+          ["rearAxleRatingLb", "Rear axle rating (lb, optional)"],
+          ["grossVehicleWeightRatingLb", "Gross vehicle weight rating (GVWR, lb, optional)"],
+        ].map(([key, label]) => (
+          <label key={key} htmlFor={`weight-balance-${key}`}>
+            {label}
+            <input
+              id={`weight-balance-${key}`}
+              type="number"
+              min="0"
+              step="any"
+              value={inputs[key] ?? ""}
+              onChange={(event) => onChange(key, event.target.value)}
+              aria-describedby={`weight-balance-help-${key}`}
+            />
+            <span id={`weight-balance-help-${key}`}>
+              Enter the rating from vehicle documentation. This value is user-provided and not verified.
+            </span>
           </label>
         ))}
         <label htmlFor="weight-balance-battery-source">
@@ -171,7 +193,7 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
       <p className="weight-balance-disclaimer">
         Preliminary planning only—not engineering validation or a safe-load determination.
         The estimate assumes level ground and includes only the entered removed drivetrain,
-        battery, motor, and additional component masses.
+        battery, motor, and additional component masses. Rating comparisons are not compliance determinations.
       </p>
       {currentEstimate.status === "incomplete" && (
         <p role="status">Complete all inputs to calculate estimated axle loads.</p>
@@ -185,6 +207,31 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
           <p>Front: {formatLoad(currentEstimate.frontAxleLoadLb)} ({currentEstimate.frontAxlePercent.toFixed(1)}%)</p>
           <p>Rear: {formatLoad(currentEstimate.rearAxleLoadLb)} ({currentEstimate.rearAxlePercent.toFixed(1)}%)</p>
           <p>Estimated total vehicle weight: {formatLoad(currentEstimate.estimatedVehicleWeightLb)}</p>
+          <h3>Entered axle-rating comparison</h3>
+          <p>
+            {["front", "rear"].map((axle) => {
+              const rating = currentEstimate.axleRatings[axle];
+              if (!rating) return `${axle === "front" ? "Front" : "Rear"} axle rating not entered.`;
+              const difference = Math.round(Math.abs(rating.differenceLb)).toLocaleString();
+              return `${axle === "front" ? "Front" : "Rear"} axle: ${rating.loadPercent.toFixed(1)}% of entered rating; ${
+                rating.exceedsRating
+                  ? `estimated load exceeds it by ${difference} lb.`
+                  : `${difference} lb below entered rating.`
+              }`;
+            }).join(" ")}
+          </p>
+          <p>
+            {(() => {
+              const rating = currentEstimate.grossVehicleWeightRating;
+              if (!rating) return "GVWR comparison: rating not entered.";
+              const difference = Math.round(Math.abs(rating.differenceLb)).toLocaleString();
+              return `GVWR comparison: ${rating.loadPercent.toFixed(1)}% of entered rating; ${
+                rating.exceedsRating
+                  ? `estimated weight exceeds it by ${difference} lb.`
+                  : `${difference} lb below entered rating.`
+              } This estimate excludes occupants and unlisted parts.`;
+            })()}
+          </p>
         </div>
       )}
     </section>

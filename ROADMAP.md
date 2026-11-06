@@ -117,5 +117,8 @@ Grow the platform into a collaborative open-source ecosystem.
 - Expanded engineering analysis
 - Improved AI-supported design guidance
 
+## v0.4
+- Optional comparison of estimated axle loads and total weight against user-entered axle ratings and GVWR, with explicit unverified-data and non-compliance limitations
+
 ## v1.0
 - Mature open-source platform for EV conversion planning and collaboration

@@ -54,6 +54,9 @@ test("demo build supports battery selection, PDF export, and project resume", as
   const weightInputs = {
     "Vehicle curb weight (lb)": "4000",
     "Front axle scale weight (lb)": "2400",
+    "Front axle rating (lb, optional)": "3000",
+    "Rear axle rating (lb, optional)": "2700",
+    "Gross vehicle weight rating (GVWR, lb, optional)": "5000",
     "Wheelbase (in)": "120",
     "Removed drivetrain weight (lb)": "500",
     "Removed drivetrain center from front axle (in)": "20",
@@ -87,13 +90,19 @@ test("demo build supports battery selection, PDF export, and project resume", as
   expect(pdfText.flat()).toContain("Battery position from front axle: 60 in");
   expect(pdfText.flat()).toContain("Battery weight source URL (user-provided; not independently verified): https://supplier.example/battery-datasheet.pdf");
   expect(pdfText.flat()).toContain("Motor weight source URL (user-provided; not independently verified): https://supplier.example/motor-datasheet.pdf");
-  expect(pdfText.flat()).toContain("Calculation assumes level ground and includes only the entered removed drivetrain, battery, motor, and additional component masses. Other unlisted parts, occupants, axle ratings, suspension, and dynamic loading are excluded; it is not a safe-load determination.");
+  expect(pdfText.flat()).toContain("Front axle rating comparison: 87.2% of user-entered 3000 lb rating; estimated load is 383 lb below the entered rating");
+  expect(pdfText.flat()).toContain("GVWR comparison: 94.0% of user-entered 5000 lb rating; estimated weight is 300 lb below the entered rating");
+  expect(pdfText.flat().join(" ")).toContain("Axle and GVWR comparisons use user-entered values that are not verified; they are not compliance determinations or safe-load determinations.");
   fireEvent.click(screen.getByRole("button", { name: "Save Project" }));
 
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].battery)
     .toBe("75 kWh NMC Pack");
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].weightBalanceInputs.vehicleWeightLb)
     .toBe("4000");
+  expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].weightBalanceInputs.frontAxleRatingLb)
+    .toBe("3000");
+  expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].weightBalanceInputs.grossVehicleWeightRatingLb)
+    .toBe("5000");
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].weightBalanceInputs.batteryWeightSourceUrl)
     .toBe("https://supplier.example/battery-datasheet.pdf");
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].weightBalanceInputs.additionalComponents[0].name)
@@ -107,6 +116,8 @@ test("demo build supports battery selection, PDF export, and project resume", as
 
   expect(screen.getByLabelText("Project Name").value).toBe("Release Smoke Build");
   expect(screen.getByLabelText("Vehicle curb weight (lb)", { exact: false }).value).toBe("4000");
+  expect(screen.getByLabelText("Front axle rating (lb, optional)", { exact: false }).value).toBe("3000");
+  expect(screen.getByLabelText("Gross vehicle weight rating (GVWR, lb, optional)", { exact: false }).value).toBe("5000");
   expect(screen.getByLabelText("Battery weight source URL (optional)", { exact: false }).value)
     .toBe("https://supplier.example/battery-datasheet.pdf");
   expect(screen.getByText("Front: 2,617 lb (55.7%)")).toBeTruthy();

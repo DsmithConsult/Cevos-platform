@@ -21,6 +21,9 @@ const makeReport = (overrides = {}) => ({
   weightBalanceInputs: {
     vehicleWeightLb: "4000",
     frontAxleWeightLb: "2400",
+    frontAxleRatingLb: "2500",
+    rearAxleRatingLb: "2500",
+    grossVehicleWeightRatingLb: "4500",
     wheelbaseIn: "120",
     removedDrivetrainWeightLb: "500",
     removedDrivetrainPositionIn: "20",
@@ -38,6 +41,26 @@ const makeReport = (overrides = {}) => ({
     rearAxleLoadLb: 2000,
     rearAxlePercent: 43.48,
     estimatedVehicleWeightLb: 4600,
+    axleRatings: {
+      front: {
+        ratingLb: 2500,
+        loadPercent: 104,
+        differenceLb: -100,
+        exceedsRating: true,
+      },
+      rear: {
+        ratingLb: 2500,
+        loadPercent: 80,
+        differenceLb: 500,
+        exceedsRating: false,
+      },
+    },
+    grossVehicleWeightRating: {
+      ratingLb: 4500,
+      loadPercent: 4600 / 4500 * 100,
+      differenceLb: -100,
+      exceedsRating: true,
+    },
   },
   bom: ["95 kWh NMC Pack", "HyperDrive 250"],
   ...overrides,
@@ -51,12 +74,37 @@ test("report sections disclose planning inputs, estimates, assumptions, and limi
   assert.match(text, /Battery weight source URL \(user-provided; not independently verified\): https:\/\/battery\.example\/spec\.pdf/);
   assert.match(text, /Motor weight source URL \(HTTPS required; not used as verification\): http:\/\/motor\.example\/spec/);
   assert.match(text, /Estimated front axle load: 2600 lb \(56\.5%\)/);
+  assert.match(text, /Front axle rating comparison: 104\.0% of user-entered 2500 lb rating; estimated load exceeds the entered rating by 100 lb/);
+  assert.match(text, /Rear axle rating comparison: 80\.0% of user-entered 2500 lb rating; estimated load is 500 lb below the entered rating/);
+  assert.match(text, /GVWR comparison: 102\.2% of user-entered 4500 lb rating; estimated weight exceeds the entered rating by 100 lb/);
   assert.match(text, /3 miles per kWh/);
-  assert.match(text, /not a safe-load determination/);
+  assert.match(text, /not compliance determinations or safe-load determinations/);
   assert.match(text, /Review battery sizing/);
   assert.match(text, /Coarse rule-of-thumb inputs/);
   assert.match(text, /Collect supplier datasheets/);
   assert.match(text, /Physical fitment/);
+});
+
+test("report identifies axle ratings that were not entered", () => {
+  const sections = getConversionReportSections(makeReport({
+    weightBalanceInputs: {
+      ...makeReport().weightBalanceInputs,
+      frontAxleRatingLb: "",
+      rearAxleRatingLb: "",
+      grossVehicleWeightRatingLb: "",
+    },
+    weightBalanceEstimate: {
+      ...makeReport().weightBalanceEstimate,
+      axleRatings: { front: null, rear: null },
+      grossVehicleWeightRating: null,
+    },
+  }));
+  const reportInputs = sections[2].lines.join("\n");
+
+  assert.match(reportInputs, /Front axle rating: Not entered/);
+  assert.match(reportInputs, /Front axle rating comparison: Not provided/);
+  assert.match(reportInputs, /GVWR comparison: Not provided/);
+  assert.match(reportInputs, /user-entered values that are not verified/);
 });
 
 test("incomplete and invalid weight-balance inputs are disclosed", () => {

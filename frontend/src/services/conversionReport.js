@@ -1,6 +1,9 @@
 const WEIGHT_BALANCE_FIELDS = [
   ["vehicleWeightLb", "Baseline curb weight"],
   ["frontAxleWeightLb", "Baseline front axle scale weight"],
+  ["frontAxleRatingLb", "Front axle rating"],
+  ["rearAxleRatingLb", "Rear axle rating"],
+  ["grossVehicleWeightRatingLb", "Gross vehicle weight rating (GVWR)"],
   ["wheelbaseIn", "Wheelbase"],
   ["removedDrivetrainWeightLb", "Removed drivetrain weight"],
   ["removedDrivetrainPositionIn", "Removed drivetrain position from front axle"],
@@ -89,11 +92,32 @@ export const getConversionReportSections = ({
           ? [
             `Estimated rear axle load: ${Math.round(weightBalanceEstimate.rearAxleLoadLb)} lb (${weightBalanceEstimate.rearAxlePercent.toFixed(1)}%)`,
             `Estimated total vehicle weight: ${Math.round(weightBalanceEstimate.estimatedVehicleWeightLb)} lb`,
+            ...["front", "rear"].map((axle) => {
+              const label = axle === "front" ? "Front" : "Rear";
+              const rating = weightBalanceEstimate.axleRatings?.[axle];
+              if (!rating) return `${label} axle rating comparison: Not provided`;
+              const difference = Math.round(Math.abs(rating.differenceLb));
+              return `${label} axle rating comparison: ${rating.loadPercent.toFixed(1)}% of user-entered ${Math.round(rating.ratingLb)} lb rating; ${
+                rating.exceedsRating
+                  ? `estimated load exceeds the entered rating by ${difference} lb`
+                  : `estimated load is ${difference} lb below the entered rating`
+              }`;
+            }),
+            (() => {
+              const rating = weightBalanceEstimate.grossVehicleWeightRating;
+              if (!rating) return "GVWR comparison: Not provided";
+              const difference = Math.round(Math.abs(rating.differenceLb));
+              return `GVWR comparison: ${rating.loadPercent.toFixed(1)}% of user-entered ${Math.round(rating.ratingLb)} lb rating; ${
+                rating.exceedsRating
+                  ? `estimated weight exceeds the entered rating by ${difference} lb`
+                  : `estimated weight is ${difference} lb below the entered rating`
+              }`;
+            })(),
           ]
           : weightBalanceEstimate.status === "invalid"
             ? weightBalanceEstimate.errors.map((error) => `Input issue: ${error}`)
             : [`Missing inputs: ${weightBalanceEstimate.missing.join(", ")}`]),
-        "Calculation assumes level ground and includes only the entered removed drivetrain, battery, motor, and additional component masses. Other unlisted parts, occupants, axle ratings, suspension, and dynamic loading are excluded; it is not a safe-load determination.",
+        "Calculation assumes level ground and includes only the entered removed drivetrain, battery, motor, and additional component masses. Other unlisted parts, occupants, suspension, and dynamic loading are excluded. Axle and GVWR comparisons use user-entered values that are not verified; they are not compliance determinations or safe-load determinations.",
       ],
     },
     {
