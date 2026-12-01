@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C-EVOS canonical vehicle catalog",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/vehicle"
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "required": [
+        "provenanceStatus",
+        "sourceUrl",
+        "sourceDescription",
+        "retrievedAt",
+        "notes"
+      ],
+      "properties": {
+        "provenanceStatus": {
+          "enum": [
+            "verified",
+            "estimated",
+            "user-provided",
+            "legacy-unverified",
+            "unknown"
+          ]
+        },
+        "sourceUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sourceDescription": {
+          "type": ["string", "null"]
+        },
+        "retrievedAt": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "notes": {
+          "type": ["string", "null"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provenanceStatus": {
+                "const": "verified"
+              }
+            },
+            "required": ["provenanceStatus"]
+          },
+          "then": {
+            "properties": {
+              "sourceUrl": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "sourceDescription": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retrievedAt": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "specification": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit",
+        "provenanceStatus",
+        "sourceUrl",
+        "sourceDescription",
+        "retrievedAt",
+        "notes"
+      ],
+      "properties": {
+        "value": {
+          "type": ["string", "number", "null"]
+        },
+        "unit": {
+          "type": ["string", "null"]
+        },
+        "provenanceStatus": {
+          "enum": [
+            "verified",
+            "estimated",
+            "user-provided",
+            "legacy-unverified",
+            "unknown"
+          ]
+        },
+        "sourceUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sourceDescription": {
+          "type": ["string", "null"]
+        },
+        "retrievedAt": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "notes": {
+          "type": ["string", "null"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provenanceStatus": {
+                "const": "verified"
+              }
+            },
+            "required": ["provenanceStatus"]
+          },
+          "then": {
+            "properties": {
+              "sourceUrl": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "sourceDescription": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retrievedAt": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provenanceStatus": {
+                "const": "unknown"
+              }
+            },
+            "required": ["provenanceStatus"]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "vehicle": {
+      "type": "object",
+      "required": [
+        "id",
+        "legacyApiId",
+        "aliases",
+        "make",
+        "model",
+        "year",
+        "trim",
+        "identityProvenance",
+        "specifications",
+        "plannerHints"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "legacyApiId": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "make": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1886,
+          "maximum": 2100
+        },
+        "trim": {
+          "type": ["string", "null"]
+        },
+        "identityProvenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "specifications": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/specification"
+          }
+        },
+        "plannerHints": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/specification"
+          }
+        },
+        "migrationNotes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -10,8 +10,10 @@ export default function ProjectsList({ projects }) {
       {projects.map((project) => (
         <div key={project.id} style={{ marginBottom: "1rem" }}>
           <strong>#{project.id} {project.name}</strong>
-          <div>Range: {project.estimatedRangeMiles} mi</div>
-          <div>Cost: ${Number(project.estimatedCost || 0).toLocaleString()}</div>
+          <div>Range: {Number.isFinite(project.estimatedRangeMiles) ? `${project.estimatedRangeMiles} mi` : "Not available"}</div>
+          <div>Cost: {project.estimatedCost === null || project.estimatedCost === undefined
+            ? "Not available (estimate incomplete or invalid)"
+            : `$${Number(project.estimatedCost).toLocaleString()}`}</div>
         </div>
       ))}
     </section>

@@ -7,7 +7,11 @@ const formatCurrency = (value) => `$${Math.round(value).toLocaleString()}`;
 export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, selectedBattery, selectedMotor }) {
   if (!vehicle) return null;
 
-  const totalCost = (Number(selectedBattery?.cost) || 0) + (Number(selectedMotor?.cost) || 0) + LABOR_COST + ENGINEERING_REVIEW_COST + MISCELLANEOUS_COMPONENTS_COST;
+  const hasComponentPrices = selectedBattery?.cost !== null && selectedBattery?.cost !== undefined
+    && selectedMotor?.cost !== null && selectedMotor?.cost !== undefined;
+  const totalCost = hasComponentPrices
+    ? Number(selectedBattery.cost) + Number(selectedMotor.cost) + LABOR_COST + ENGINEERING_REVIEW_COST + MISCELLANEOUS_COMPONENTS_COST
+    : null;
   const review = assessment || {
     label: "Incomplete configuration",
     findings: ["Select a vehicle, battery, and motor to run preliminary screening."],
@@ -48,8 +52,8 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
         </article>
         <article className="executive-summary-card">
           <h3>Total Cost</h3>
-          <strong className="executive-metric">{formatCurrency(totalCost)}</strong>
-          <p>Includes labor, engineering review, and components.</p>
+          <strong className="executive-metric">{totalCost === null ? "Not available" : formatCurrency(totalCost)}</strong>
+          <p>{totalCost === null ? "A selected component price is missing." : "Includes labor, engineering review, and components."}</p>
         </article>
         <article className="executive-summary-card">
           <h3>Estimated Range</h3>

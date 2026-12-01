@@ -1,127 +1,291 @@
 const NOT_ASSESSED = [
-  "Physical component fitment and clearances",
-  "Voltage, current, and inverter compatibility",
-  "Axle loads and weight distribution",
-  "Thermal capacity and sustained-load derating",
-  "Structural mounting and crashworthiness",
-  "Wiring, controls, and safety-system integration",
+  "Vehicle structural integrity, crashworthiness, and mounting strength",
+  "Suspension, braking, tire, and dynamic-load capacity",
+  "High-voltage isolation, protection, and regulatory compliance",
+  "Live vehicle-network behavior or ECU command compatibility",
 ];
 
 const BASE_NEXT_STEPS = [
   "Confirm the donor vehicle year, trim, drivetrain, and measured condition.",
-  "Collect manufacturer datasheets for the battery, motor, inverter, and battery-management system; compare voltage, current, continuous/peak limits, dimensions, mass, and cooling requirements.",
-  "Measure the vehicle and proposed component locations; use scale measurements for axle loads instead of catalog estimates.",
-  "Have a qualified engineer review vehicle-specific measurements, component specifications, and unresolved findings before purchase or fabrication.",
+  "Measure the battery installation envelope, clearances, service access, and component mounting locations.",
+  "Collect sourced component dimensions, complete-pack mass, motor/inverter mass, and original drivetrain mass.",
+  "Obtain axle ratings and vehicle electrical/network documentation; unknown ratings are not assumed acceptable.",
+  "Have qualified engineers review structural mounting and high-voltage integration before purchase or fabrication.",
 ];
+
+export const COMPATIBILITY_CLASSIFICATIONS = Object.freeze({
+  CANDIDATE: "preliminary-candidate",
+  ENGINEERING: "requires-additional-engineering",
+  NOT_RECOMMENDED: "not-currently-recommended",
+});
+
+export const DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS = Object.freeze({
+  structuralReview: "not-reviewed",
+  highVoltageReview: "not-reviewed",
+  networkReview: "not-reviewed",
+  qualifiedReviewer: "",
+  reviewNotes: "",
+});
+
+const CLASSIFICATION_LABELS = {
+  [COMPATIBILITY_CLASSIFICATIONS.CANDIDATE]: "Preliminary candidate",
+  [COMPATIBILITY_CLASSIFICATIONS.ENGINEERING]: "Requires additional engineering",
+  [COMPATIBILITY_CLASSIFICATIONS.NOT_RECOMMENDED]: "Not currently recommended",
+};
+
+const SUPPORTED_REVIEW_STATUSES = new Set(["not-reviewed", "engineer-reviewed", "concern"]);
 
 export const getProjectWorkflowStatus = (assessment, manualStatus = "") => {
   if (manualStatus) return manualStatus;
   return assessment.status === "incomplete" ? "Incomplete" : "Draft - Needs Review";
 };
 
-const getPreliminaryFindings = (vehicle, battery, motor) => {
-  const vehicleType = String(vehicle.vehicleType || "");
-  const normalizedVehicleType = vehicleType.toLowerCase();
-  const drivetrain = String(vehicle.drivetrain || vehicle.driveType || "");
-  const normalizedDrivetrain = drivetrain.toUpperCase();
-  const batteryCapacity = Number(battery.capacity);
-  const motorPower = Number(motor.power);
+const parseNumber = (value) => {
+  if (value === "" || value === null || value === undefined) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const checkPackEnvelope = (battery, envelope) => {
+  const pack = battery?.dimensions || {};
+  const available = envelope || {};
+  const values = ["lengthMm", "widthMm", "heightMm"];
+  const missing = values.filter((key) => !Number.isFinite(parseNumber(pack[key]))
+    || parseNumber(pack[key]) <= 0
+    || !Number.isFinite(parseNumber(available[key]))
+    || parseNumber(available[key]) <= 0);
+  if (missing.length) {
+    return {
+      status: "unknown",
+      explanation: `Battery packaging fit is unknown; missing pack and/or measured vehicle envelope values for ${missing.join(", ")}.`,
+    };
+  }
+  const packDimensions = values.map((key) => parseNumber(pack[key]));
+  const envelopeDimensions = values.map((key) => parseNumber(available[key]));
+  const orientations = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0],
+  ];
+  const fits = orientations.some(([lengthAxis, widthAxis, heightAxis]) =>
+    packDimensions[lengthAxis] <= envelopeDimensions[0]
+      && packDimensions[widthAxis] <= envelopeDimensions[1]
+      && packDimensions[heightAxis] <= envelopeDimensions[2]);
+  return fits
+    ? { status: "fits-envelope", explanation: "Entered pack dimensions fit the measured rectangular envelope in at least one orientation; clearances and mounting are not established." }
+    : { status: "exceeds-envelope", explanation: "Entered battery dimensions exceed the measured rectangular envelope in every orientation." };
+};
+
+const getLegacyRuleFindings = (vehicle, battery, motor) => {
   const findings = [];
   const basis = [];
+  const vehicleType = String(vehicle.vehicleType || "").toLowerCase();
+  const drivetrain = String(vehicle.drivetrain || vehicle.driveType || "").toUpperCase();
+  const batteryCapacity = Number(battery.capacity);
+  const motorPower = Number(motor.power);
   const supportedVehicleTypes = ["van", "suv", "sedan"];
   const supportedDrivetrains = ["AWD", "4WD", "FWD", "RWD"];
 
   if (!Number.isFinite(batteryCapacity) || batteryCapacity <= 0) {
     findings.push("Battery capacity must be a positive number of kWh before capacity screening can be applied.");
+  } else if (supportedVehicleTypes.includes(vehicleType)) {
+    const reference = vehicleType === "van" ? 120 : vehicleType === "suv" ? 95 : 75;
+    basis.push(`Battery capacity rule-of-thumb reference: ${reference} kWh for ${vehicleType} vehicles; not a fitment limit.`);
+    if (batteryCapacity > reference + 20 || batteryCapacity < reference - 20) {
+      findings.push(`Review the ${batteryCapacity} kWh pack against the ${reference} kWh ${vehicleType} project reference; this is not a packaging or fitment determination.`);
+    }
+  } else {
+    findings.push(`No battery-capacity rule is defined for vehicle type "${vehicle.vehicleType || "not provided"}"; confirm range and duty-cycle requirements directly.`);
   }
+
   if (!Number.isFinite(motorPower) || motorPower <= 0) {
     findings.push("Motor power must be a positive number of kW before power screening can be applied.");
-  }
-
-  if (Number.isFinite(batteryCapacity) && batteryCapacity > 0) {
-    if (supportedVehicleTypes.includes(normalizedVehicleType)) {
-      const recommendedBattery = normalizedVehicleType === "van"
-        ? 120
-        : normalizedVehicleType === "suv"
-          ? 95
-          : 75;
-      basis.push(`Battery capacity rule-of-thumb reference: ${recommendedBattery} kWh for ${normalizedVehicleType} vehicles.`);
-
-      if (batteryCapacity > recommendedBattery + 20) {
-        findings.push(`Review the ${batteryCapacity} kWh pack against the ${recommendedBattery} kWh ${normalizedVehicleType} rule-of-thumb reference; packaging and usable energy are not assessed.`);
-      } else if (batteryCapacity < recommendedBattery - 20) {
-        findings.push(`Review whether the ${batteryCapacity} kWh pack meets the project's range and duty-cycle requirements; it is below the ${recommendedBattery} kWh ${normalizedVehicleType} rule-of-thumb reference.`);
-      }
-
-      if (normalizedVehicleType === "suv" && batteryCapacity > 120) {
-        findings.push("Review cargo-space and clearance tradeoffs for this large pack using vehicle-specific dimensions.");
-      }
-
-      if (normalizedVehicleType === "sedan" && batteryCapacity > 90) {
-        findings.push("Review passenger-space and cargo-space tradeoffs for this pack using vehicle-specific dimensions.");
-      }
-
-      if (normalizedVehicleType === "van" && batteryCapacity < 95) {
-        findings.push("Review whether the selected pack supports the van's range and payload duty cycle.");
-      }
-    } else {
-      findings.push(`No battery-capacity rule is defined for vehicle type "${vehicleType || "not provided"}"; confirm range and duty-cycle requirements directly.`);
+  } else if (supportedDrivetrains.includes(drivetrain)) {
+    const reference = drivetrain === "AWD" || drivetrain === "4WD" ? 250 : 180;
+    basis.push(`Motor power rule-of-thumb reference: ${reference} kW for ${drivetrain}; not a validated vehicle limit.`);
+    if (motorPower < reference - 30 || motorPower > reference + 50) {
+      findings.push(`Review the ${motorPower} kW motor against measured vehicle requirements and drivetrain, gearing, thermal, and mass constraints.`);
     }
   } else {
-    basis.push("Battery capacity screening unavailable: provide a positive battery capacity in kWh.");
+    findings.push(`No motor-power rule is defined for drivetrain "${vehicle.drivetrain || vehicle.driveType || "not provided"}"; compare the motor with measured vehicle requirements.`);
   }
-
-  if (Number.isFinite(motorPower) && motorPower > 0) {
-    if (supportedDrivetrains.includes(normalizedDrivetrain)) {
-      const recommendedPower = normalizedDrivetrain === "AWD" || normalizedDrivetrain === "4WD" ? 250 : 180;
-      basis.push(`Motor power rule-of-thumb reference: ${recommendedPower} kW for ${normalizedDrivetrain}.`);
-
-      if (motorPower < recommendedPower - 30) {
-        findings.push(`Review whether the ${motorPower} kW motor meets the vehicle's performance and gradeability targets; it is below the ${recommendedPower} kW ${normalizedDrivetrain} rule-of-thumb reference.`);
-      } else if (motorPower > recommendedPower + 50) {
-        findings.push(`Review the ${motorPower} kW motor against performance targets, gearing, thermal limits, and component mass; it is above the ${recommendedPower} kW ${normalizedDrivetrain} rule-of-thumb reference.`);
-      }
-    } else {
-      findings.push(`No motor-power rule is defined for drivetrain "${drivetrain || "not provided"}"; compare the motor with measured vehicle requirements.`);
-    }
-  } else {
-    basis.push("Motor power screening unavailable: provide a positive motor power in kW.");
-  }
-
   return { findings, basis };
 };
 
-export const getCompatibilityAssessment = (vehicle, battery, motor) => {
-  const notAssessed = [...NOT_ASSESSED];
-  const disclaimer = "Preliminary screening only. This is not engineering validation or approval.";
-  const nextSteps = [...BASE_NEXT_STEPS];
+const getAdditionalComponent = (inputs, name) => (Array.isArray(inputs?.additionalComponents)
+  ? inputs.additionalComponents.find((component) => String(component?.name || "").toLowerCase().includes(name))
+  : null);
+
+const getVehicleSpecificationFindings = (vehicle) => {
+  const findings = [];
+  for (const [field, label] of [
+    ["curbWeightLbs", "Vehicle curb weight"],
+    ["lengthIn", "Vehicle length"],
+    ["widthIn", "Vehicle width"],
+    ["heightIn", "Vehicle height"],
+    ["wheelbaseIn", "Vehicle wheelbase"],
+    ["frontAxleRatingLbs", "Front axle rating"],
+    ["rearAxleRatingLbs", "Rear axle rating"],
+    ["gvwrLbs", "GVWR"],
+  ]) {
+    if (!Number.isFinite(parseNumber(vehicle?.[field]))) findings.push(`${label} is not available in the vehicle record.`);
+  }
+  return findings;
+};
+
+export const getCompatibilityAssessment = (
+  vehicle,
+  battery,
+  motor,
+  {
+    weightBalanceInputs = {},
+    weightBalanceEstimate = null,
+    packagingInputs = {},
+    engineeringInputs = DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS,
+  } = {},
+) => {
+  const disclaimer = "Investigation-priority screening only. No classification is engineering certification, fitment approval, or a determination of safety, roadworthiness, or regulatory compliance. Qualified engineering review is required for structural and high-voltage integration.";
+  const findings = [];
+  const basis = [];
+  const hardConflicts = [];
+  const missingEvidence = [];
+  const engineering = { ...DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS, ...engineeringInputs };
 
   if (!vehicle || !battery || !motor) {
+    findings.push("Select a vehicle, battery, and motor to run vehicle-specific screening.");
+    missingEvidence.push("Vehicle, battery, or motor selection is incomplete.");
     return {
       status: "incomplete",
-      label: "Incomplete configuration",
+      classification: COMPATIBILITY_CLASSIFICATIONS.ENGINEERING,
+      label: CLASSIFICATION_LABELS[COMPATIBILITY_CLASSIFICATIONS.ENGINEERING],
+      explanation: "The configuration is incomplete, so vehicle-specific feasibility cannot be screened.",
       disclaimer,
-      findings: ["Select a vehicle, battery, and motor to run preliminary screening."],
-      basis: ["Screening requires a selected vehicle, battery, and motor."],
-      notAssessed,
-      nextSteps,
+      findings,
+      basis,
+      missingEvidence,
+      hardConflicts,
+      notAssessed: NOT_ASSESSED,
+      nextSteps: BASE_NEXT_STEPS,
     };
   }
 
-  const { findings, basis } = getPreliminaryFindings(vehicle, battery, motor);
+  const envelope = checkPackEnvelope(battery, packagingInputs.availablePackEnvelope);
+  basis.push(envelope.explanation);
+  if (envelope.status === "unknown") missingEvidence.push(envelope.explanation);
+  if (envelope.status === "exceeds-envelope") hardConflicts.push(envelope.explanation);
 
+  const batteryMass = parseNumber(battery.weightLb) ?? parseNumber(weightBalanceInputs.batteryWeightLb);
+  const batteryBudget = parseNumber(packagingInputs.batteryWeightBudgetLb);
+  if (batteryMass === null || batteryMass <= 0) {
+    missingEvidence.push("Battery pack weight is unknown.");
+  } else if (batteryBudget === null || batteryBudget <= 0) {
+    missingEvidence.push("Vehicle-specific allowable battery mass budget is unknown.");
+  } else if (batteryMass > batteryBudget) {
+    hardConflicts.push(`Battery pack weight (${batteryMass} lb) exceeds the entered battery mass budget (${batteryBudget} lb).`);
+  } else {
+    basis.push(`Entered battery pack mass (${batteryMass} lb) is within the user-entered mass budget (${batteryBudget} lb); neither value is independently verified.`);
+  }
+
+  const removedMass = parseNumber(weightBalanceInputs.removedDrivetrainWeightLb);
+  const motorMass = parseNumber(weightBalanceInputs.motorWeightLb);
+  const inverter = getAdditionalComponent(weightBalanceInputs, "inverter");
+  if (removedMass === null
+      || (removedMass > 0 && parseNumber(weightBalanceInputs.removedDrivetrainPositionIn) === null)) {
+    missingEvidence.push("Original drivetrain mass and its removal location are not fully documented.");
+  }
+  if (motorMass === null || parseNumber(weightBalanceInputs.motorPositionIn) === null) {
+    missingEvidence.push("Motor mass and mounting location are not fully documented.");
+  }
+  if (!inverter || parseNumber(inverter.weightLb) === null || parseNumber(inverter.positionIn) === null) {
+    missingEvidence.push("Inverter mass and mounting location are not documented as an additional component.");
+  }
+  if (!vehicle.batteryLocation && !Number.isFinite(parseNumber(weightBalanceInputs.batteryPositionIn))) {
+    missingEvidence.push("Battery mounting location is not documented.");
+  }
+
+  const vehicleSpecFindings = getVehicleSpecificationFindings(vehicle);
+  missingEvidence.push(...vehicleSpecFindings);
+  if (weightBalanceEstimate?.status === "calculated") {
+    if (!weightBalanceEstimate.axleRatings?.front || !weightBalanceEstimate.axleRatings?.rear) {
+      missingEvidence.push("One or both front/rear axle ratings are unknown.");
+    }
+    if (!weightBalanceEstimate.grossVehicleWeightRating) missingEvidence.push("GVWR is unknown.");
+    for (const [label, rating] of [
+      ["Front axle", weightBalanceEstimate.axleRatings?.front],
+      ["Rear axle", weightBalanceEstimate.axleRatings?.rear],
+      ["GVWR", weightBalanceEstimate.grossVehicleWeightRating],
+    ]) {
+      if (rating?.exceedsRating) {
+        hardConflicts.push(`Estimated ${label.toLowerCase()} load exceeds the entered rating; the static estimate requires engineering review.`);
+      }
+    }
+  } else {
+    missingEvidence.push("Front/rear axle-load estimate is unavailable; complete measured weight-balance inputs.");
+    if (parseNumber(weightBalanceInputs.frontAxleRatingLb) === null) missingEvidence.push("Front axle rating is unknown.");
+    if (parseNumber(weightBalanceInputs.rearAxleRatingLb) === null) missingEvidence.push("Rear axle rating is unknown.");
+    if (parseNumber(weightBalanceInputs.grossVehicleWeightRatingLb) === null) missingEvidence.push("GVWR is unknown.");
+  }
+
+  for (const [key, label] of [
+    ["structuralReview", "Structural and suspension review"],
+    ["highVoltageReview", "High-voltage architecture review"],
+    ["networkReview", "Vehicle network and ECU integration review"],
+  ]) {
+    const status = SUPPORTED_REVIEW_STATUSES.has(engineering[key]) ? engineering[key] : "not-reviewed";
+    if (status !== "engineer-reviewed") {
+      missingEvidence.push(`${label} by a qualified engineer is ${status === "concern" ? "flagged for further work" : "not documented"}.`);
+    }
+    basis.push(`${label}: ${status}.`);
+  }
+  if (String(engineering.qualifiedReviewer || "").trim()) {
+    basis.push(`Qualified reviewer recorded by user: ${engineering.qualifiedReviewer.trim()}.`);
+  }
+  if (String(engineering.reviewNotes || "").trim()) {
+    basis.push(`User-entered engineering review notes: ${engineering.reviewNotes.trim()}`);
+  }
+  if (!String(engineering.qualifiedReviewer || "").trim()) {
+    missingEvidence.push("Qualified engineering reviewer identity is not recorded.");
+  }
+  if (!String(engineering.reviewNotes || "").trim()) {
+    missingEvidence.push("Engineering review notes and supporting basis are not recorded.");
+  }
+
+  const legacy = getLegacyRuleFindings(vehicle, battery, motor);
+  findings.push(...legacy.findings, ...missingEvidence, ...hardConflicts);
+  basis.push(...legacy.basis);
+  basis.push("Vehicle exterior dimensions are catalog context only and are not treated as usable battery-packaging volume.");
+  basis.push("Entered specifications, review statuses, measurements, and engineering notes are user-provided and not independently verified.");
+
+  const classification = hardConflicts.length
+    ? COMPATIBILITY_CLASSIFICATIONS.NOT_RECOMMENDED
+    : missingEvidence.length || legacy.findings.length
+      ? COMPATIBILITY_CLASSIFICATIONS.ENGINEERING
+      : COMPATIBILITY_CLASSIFICATIONS.CANDIDATE;
+  const explanation = classification === COMPATIBILITY_CLASSIFICATIONS.NOT_RECOMMENDED
+    ? "At least one entered physical or load constraint conflicts with this configuration. Do not advance it without resolving the conflict and obtaining qualified engineering review."
+    : classification === COMPATIBILITY_CLASSIFICATIONS.ENGINEERING
+      ? `Further engineering is required because ${missingEvidence.length
+        ? `${missingEvidence.length} required evidence item(s) are missing or unresolved`
+        : "rule-of-thumb checks identified items needing review"}. This is not a rejection or an approval.`
+      : "The entered screening evidence shows no identified packaging or static-load conflict and the required review inputs are recorded. This is only a preliminary candidate for further investigation; it is not an approval to build or operate.";
+
+  if (findings.length === 0) {
+    findings.push("No missing evidence or conflicts were identified by these limited checks; qualified engineering review remains required.");
+  }
   return {
     status: "preliminary",
-    label: findings.length ? "Preliminary review required" : "Preliminary screening",
+    classification,
+    label: CLASSIFICATION_LABELS[classification],
+    explanation,
     disclaimer,
-    findings: findings.length
-      ? findings
-      : ["No warnings were triggered by the limited rule-of-thumb checks; this does not establish compatibility."],
-    basis: [
-      ...basis,
-      "Rules are coarse project screening references, not manufacturer specifications or validated engineering limits.",
-    ],
-    notAssessed,
-    nextSteps,
+    findings: [...new Set(findings)],
+    basis,
+    missingEvidence: [...new Set(missingEvidence)],
+    hardConflicts: [...new Set(hardConflicts)],
+    notAssessed: NOT_ASSESSED,
+    nextSteps: BASE_NEXT_STEPS,
   };
 };

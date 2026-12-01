@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vehicle",
+  "type": "object",
+  "required": [
+    "id",
+    "make",
+    "model",
+    "year",
+    "bodyStyle",
+    "drivetrain",
+    "curbWeightLbs",
+    "wheelbaseIn",
+    "payloadCapacityLbs"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "make": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "year": {
+      "type": "integer"
+    },
+    "bodyStyle": {
+      "type": "string"
+    },
+    "drivetrain": {
+      "type": "string"
+    },
+    "curbWeightLbs": {
+      "type": "number"
+    },
+    "payloadCapacityLbs": {
+      "type": "number"
+    },
+    "wheelbaseIn": {
+      "type": "number"
+    },
+    "cargoVolumeFt3": {
+      "type": "number"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

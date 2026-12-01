@@ -12,7 +12,9 @@ This roadmap outlines the planned evolution of CEVOS from a vehicle conversion p
 
 **Current Phase:** Core Platform
 
-**Current Version:** v0.3.0
+**Last Stable Version:** v0.3.0
+
+**Local Demo:** v0.4.0 (not tagged or published)
 
 **Primary Prototype Vehicle:** Infiniti QX60 (2017)
 
@@ -119,6 +121,16 @@ Grow the platform into a collaborative open-source ecosystem.
 
 ## v0.4
 - Optional comparison of estimated axle loads and total weight against user-entered axle ratings and GVWR, with explicit unverified-data and non-compliance limitations
+- Optional occupants/cargo weight and location included in estimated axle loads and GVWR comparisons
+- Canonical year/trim-aware vehicle catalog with field-level provenance, validated PostgreSQL import, and compatible frontend/API identifiers
+- Modular battery configuration for LFP, NMC, and sodium-ion, with editable pack specifications, costs, and provenance-aware unknowns
+- Workhorse 50/60/80 reference packages, configurable range estimates, and itemized low/expected/high conversion-cost scenarios
+- Vehicle-specific preliminary compatibility screening and revisioned project configuration projections for all planned modules
+- Build Readiness Dashboard and conversion-package summary reuse existing checklist, traceability, screening, range, and cost results without adding a readiness score
+- QX60 reference verification matrix and evidence-acquisition plan; current coverage is 5/21 fields (23.8%) at model level
+- Release candidate validation, installation/migration instructions, automated tests, PDF coverage, and explicit known limitations
+
+The local v0.4.0 demo does not include dedicated CAD or Performance Simulator workspaces or organization-wide sharing. PostgreSQL project persistence and authenticated owner-based access are available when configured. Installer Beta and Fleet Pilot remain no-go; production-like recovery targets are unverified and an independent security assessment is outstanding.
 
 ## v1.0
 - Mature open-source platform for EV conversion planning and collaboration

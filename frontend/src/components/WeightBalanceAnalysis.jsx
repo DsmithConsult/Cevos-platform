@@ -92,6 +92,26 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
             </span>
           </label>
         ))}
+        {[
+          ["occupantsCargoWeightLb", "Occupants and cargo weight (lb, optional)"],
+          ["occupantsCargoPositionIn", "Occupants and cargo center from front axle (in)"],
+        ].map(([key, label]) => (
+          <label key={key} htmlFor={`weight-balance-${key}`}>
+            {label}
+            <input
+              id={`weight-balance-${key}`}
+              type="number"
+              min="0"
+              step="any"
+              value={inputs[key] ?? ""}
+              onChange={(event) => onChange(key, event.target.value)}
+              aria-describedby={`weight-balance-help-${key}`}
+            />
+            <span id={`weight-balance-help-${key}`}>
+              Optional. Enter payload weight and its approximate center position together to include it in axle and GVWR estimates.
+            </span>
+          </label>
+        ))}
         <label htmlFor="weight-balance-battery-source">
           Battery weight source URL (optional)
           <input
@@ -193,7 +213,7 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
       <p className="weight-balance-disclaimer">
         Preliminary planning only—not engineering validation or a safe-load determination.
         The estimate assumes level ground and includes only the entered removed drivetrain,
-        battery, motor, and additional component masses. Rating comparisons are not compliance determinations.
+        battery, motor, occupants/cargo, and additional component masses. Rating comparisons are not compliance determinations.
       </p>
       {currentEstimate.status === "incomplete" && (
         <p role="status">Complete all inputs to calculate estimated axle loads.</p>

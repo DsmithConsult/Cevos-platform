@@ -11,11 +11,13 @@ export default function BuildComparison({ projects }) {
 
   const build1 = projects[projects.length - 2];
   const build2 = projects[projects.length - 1];
-const higherRange =
-  build1.range > build2.range ? 1 : 2;
+  const hasComparableRanges = Number.isFinite(build1.range) && Number.isFinite(build2.range);
+  const higherRange = hasComparableRanges
+    ? build1.range > build2.range ? 1 : 2
+    : null;
 
-const lowerCost =
-  build1.cost < build2.cost ? 1 : 2;
+  const hasComparableCosts = Number.isFinite(build1.cost) && Number.isFinite(build2.cost);
+  const lowerCost = hasComparableCosts ? (build1.cost < build2.cost ? 1 : 2) : null;
 
 const higherPower =
   build1.power > build2.power ? 1 : 2;
@@ -26,10 +28,10 @@ const higherTorque =
 let score2 = 0;
 
 if (higherRange === 1) score1++;
-else score2++;
+else if (higherRange === 2) score2++;
 
 if (lowerCost === 1) score1++;
-else score2++;
+else if (lowerCost === 2) score2++;
 
 if (higherPower === 1) score1++;
 else score2++;
@@ -186,7 +188,7 @@ Score: {score1} - {score2}
           : "normal",
     }}
   >
-    {build1.range} mi
+    {Number.isFinite(build1.range) ? `${build1.range} mi` : "Not available"}
   </td>
 
   <td
@@ -201,7 +203,7 @@ Score: {score1} - {score2}
           : "normal",
     }}
   >
-    {build2.range} mi
+    {Number.isFinite(build2.range) ? `${build2.range} mi` : "Not available"}
   </td>
 </tr>
 
@@ -210,32 +212,36 @@ Score: {score1} - {score2}
 
   <td
     style={{
-      color:
+      color: hasComparableCosts && (
         lowerCost === 1
           ? "limegreen"
-          : "inherit",
-      fontWeight:
+          : "inherit"
+      ),
+      fontWeight: hasComparableCosts && (
         lowerCost === 1
           ? "bold"
-          : "normal",
+          : "normal"
+      ),
     }}
   >
-    ${build1.cost.toLocaleString()}
+    {hasComparableCosts ? `$${build1.cost.toLocaleString()}` : "Not available"}
   </td>
 
   <td
     style={{
-      color:
+      color: hasComparableCosts && (
         lowerCost === 2
           ? "limegreen"
-          : "inherit",
-      fontWeight:
+          : "inherit"
+      ),
+      fontWeight: hasComparableCosts && (
         lowerCost === 2
           ? "bold"
-          : "normal",
+          : "normal"
+      ),
     }}
   >
-    ${build2.cost.toLocaleString()}
+    {hasComparableCosts ? `$${build2.cost.toLocaleString()}` : "Not available"}
   </td>
 </tr>
           <tr>

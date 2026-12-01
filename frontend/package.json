@@ -1,12 +1,12 @@
 {
   "name": "cevos-frontend",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/services/compatibility.test.js src/services/weightBalance.test.js src/data/componentData.test.js src/services/conversionReport.test.js && vitest run src/App.smoke.test.jsx"
+    "test": "node --test src/services/compatibility.test.js src/services/weightBalance.test.js src/data/componentData.test.js src/data/vehicles.test.js src/services/batteryConfiguration.test.js src/services/rangeCalculator.test.js src/services/conversionCostCalculator.test.js src/services/engineeringCompletion.test.js src/services/engineeringCompletionEvidence.test.js src/services/engineeringTraceability.test.js src/services/conversionPackagePlanning.test.js src/services/projectConfiguration.test.js src/services/conversionReport.test.js ../tools/vehicle-catalog/validate-vehicles.test.mjs && vitest run src/App.smoke.test.jsx src/App.session.test.jsx src/components/EngineeringTraceabilitySummary.test.jsx src/components/ProjectSignIn.test.jsx src/hooks/useProjectManagement.test.jsx src/services/api.test.js"
   },
   "dependencies": {
     "jspdf": "^4.2.1",

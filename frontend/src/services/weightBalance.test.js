@@ -105,6 +105,45 @@ test("compares estimated vehicle weight with an optional user-entered GVWR", () 
   assert.equal(result.grossVehicleWeightRating.differenceLb, -100);
 });
 
+test("includes optional occupants and cargo weight at its entered position", () => {
+  const result = getWeightBalanceEstimate({
+    ...completeInputs,
+    occupantsCargoWeightLb: "200",
+    occupantsCargoPositionIn: "120",
+    grossVehicleWeightRatingLb: "4700",
+  });
+  const missingPosition = getWeightBalanceEstimate({
+    ...completeInputs,
+    occupantsCargoWeightLb: "200",
+  });
+  const invalidPosition = getWeightBalanceEstimate({
+    ...completeInputs,
+    occupantsCargoWeightLb: "200",
+    occupantsCargoPositionIn: "121",
+  });
+  const positionWithoutWeight = getWeightBalanceEstimate({
+    ...completeInputs,
+    occupantsCargoPositionIn: "50",
+  });
+
+  assert.equal(result.status, "calculated");
+  assert.ok(Math.abs(result.frontAxleLoadLb - 2600) < 1e-9);
+  assert.ok(Math.abs(result.rearAxleLoadLb - 2200) < 1e-9);
+  assert.ok(Math.abs(result.estimatedVehicleWeightLb - 4800) < 1e-9);
+  assert.equal(result.grossVehicleWeightRating.exceedsRating, true);
+  assert.equal(result.grossVehicleWeightRating.differenceLb, -100);
+  assert.equal(missingPosition.status, "incomplete");
+  assert.deepEqual(missingPosition.missing, ["Occupants and cargo position"]);
+  assert.equal(invalidPosition.status, "invalid");
+  assert.ok(invalidPosition.errors.includes(
+    "Occupants and cargo position must be between 0 and the wheelbase."
+  ));
+  assert.equal(positionWithoutWeight.status, "invalid");
+  assert.ok(positionWithoutWeight.errors.includes(
+    "Enter occupants and cargo weight when a position is provided."
+  ));
+});
+
 test("includes added components at their entered longitudinal positions", () => {
   const result = getWeightBalanceEstimate({
     ...completeInputs,

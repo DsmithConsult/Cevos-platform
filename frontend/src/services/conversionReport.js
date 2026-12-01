@@ -1,3 +1,17 @@
+import { COST_CATEGORIES as COST_CATEGORIES_FOR_REPORT } from "./conversionCostCalculator.js";
+import { analyzeEvidenceGaps, getRequirementTemplate, isQx60Vehicle } from "./engineeringTraceability.js";
+import {
+  BUILD_READINESS_STAGES,
+  CONVERSION_TASK_CATEGORIES,
+  createProjectBom,
+  DEFAULT_BUILD_READINESS_STATUS,
+  getConversionEvidenceActions,
+  getConversionTaskSummary,
+  getTraceabilitySummary,
+  normalizeProjectBom,
+  normalizeConversionTasks,
+} from "./conversionPackagePlanning.js";
+
 const WEIGHT_BALANCE_FIELDS = [
   ["vehicleWeightLb", "Baseline curb weight"],
   ["frontAxleWeightLb", "Baseline front axle scale weight"],
@@ -11,6 +25,27 @@ const WEIGHT_BALANCE_FIELDS = [
   ["batteryPositionIn", "Battery position from front axle"],
   ["motorWeightLb", "Motor weight"],
   ["motorPositionIn", "Motor position from front axle"],
+  ["occupantsCargoWeightLb", "Occupants and cargo weight"],
+  ["occupantsCargoPositionIn", "Occupants and cargo position from front axle"],
+];
+
+const RANGE_INPUT_FIELDS = [
+  ["vehicleWeightLb", "Configured vehicle weight excluding battery", "lb"],
+  ["batteryWeightLb", "Range-calculator battery weight", "lb"],
+  ["referenceVehicleWeightLb", "Reference weight for baseline consumption", "lb"],
+  ["rollingResistanceSharePercent", "Rolling resistance share of baseline energy", "%"],
+  ["rollingResistanceAdjustmentPercent", "Rolling-resistance energy change", "%"],
+  ["aerodynamicEnergySharePercent", "Aerodynamic share of baseline energy", "%"],
+  ["aerodynamicAdjustmentPercent", "Aerodynamic energy change", "%"],
+  ["drivetrainEnergySharePercent", "Drivetrain share of baseline energy", "%"],
+  ["referenceMotorEfficiencyPercent", "Reference motor efficiency", "%"],
+  ["motorEfficiencyPercent", "Configured motor efficiency", "%"],
+  ["referenceInverterEfficiencyPercent", "Reference inverter efficiency", "%"],
+  ["inverterEfficiencyPercent", "Configured inverter efficiency", "%"],
+  ["hvacAccessoryKWhPerMile", "HVAC/accessory energy", "kWh/mile"],
+  ["temperatureAdjustmentPercent", "Temperature-related consumption change", "%"],
+  ["conservativeConsumptionIncreasePercent", "Conservative consumption increase", "%"],
+  ["optimisticConsumptionDecreasePercent", "Optimistic consumption decrease", "%"],
 ];
 
 const valueWithUnit = (value, unit) => value === "" || value === null || value === undefined
@@ -30,15 +65,31 @@ const getSourceLine = (inputs, field, label) => {
   return `${label} source URL (HTTPS required; not used as verification): ${sourceUrl}`;
 };
 
-const money = (value) => `$${Number(value || 0).toLocaleString()}`;
+const money = (value) => value === null || value === undefined
+  ? "Not available (not entered)"
+  : `$${Number(value).toLocaleString()}`;
 
 export const getConversionReportSections = ({
   projectName,
   projectStatus,
+  buildReadinessStatus = DEFAULT_BUILD_READINESS_STATUS,
+  conversionTasks,
+  projectBom,
+  engineeringTraceabilityRecords = [],
+  readiness,
+  blockers = [],
+  projectId,
+  projectRevision,
+  revisionId,
   selectedVehicle,
   selectedBattery,
   selectedMotor,
   estimatedRange,
+  batteryRangeEstimate,
+  rangeEstimate,
+  rangeInputs,
+  conversionCostInputs,
+  conversionCostEstimate,
   estimatedCost,
   assessment,
   weightBalanceInputs,
@@ -48,24 +99,54 @@ export const getConversionReportSections = ({
   const additionalComponents = Array.isArray(weightBalanceInputs?.additionalComponents)
     ? weightBalanceInputs.additionalComponents
     : [];
+  const qx60 = isQx60Vehicle(selectedVehicle);
+  const traceability = qx60
+    ? analyzeEvidenceGaps(getRequirementTemplate(), engineeringTraceabilityRecords)
+    : null;
+  const traceabilitySummary = getTraceabilitySummary(traceability);
+  const evidenceActions = getConversionEvidenceActions(traceability);
+  const normalizedTasks = normalizeConversionTasks(conversionTasks);
+  const taskSummary = getConversionTaskSummary(normalizedTasks);
+  const stage = BUILD_READINESS_STAGES.includes(buildReadinessStatus)
+    ? buildReadinessStatus
+    : DEFAULT_BUILD_READINESS_STATUS;
+  const structuredBom = normalizeProjectBom(projectBom, createProjectBom({
+    vehicle: selectedVehicle,
+    battery: selectedBattery,
+    motor: selectedMotor,
+  }));
   const sections = [
     {
       title: "Build Summary",
       lines: [
         `Project: ${projectName || "Unnamed build"}`,
+        `Project ID: ${projectId || "Not saved yet"}.`,
+        `Configuration revision: ${projectRevision || "Unsaved draft"}${revisionId ? ` (${revisionId})` : ""}.`,
+        projectRevision
+          ? "This report reflects the current working configuration; if it differs from the saved revision, save it to record a new immutable revision."
+          : "Save this project to assign a permanent project ID and configuration revision.",
         `Workflow status: ${projectStatus || "Draft"}`,
         `Vehicle: ${selectedVehicle.year} ${selectedVehicle.make} ${selectedVehicle.model}`,
-        `Battery: ${selectedBattery.name} (${selectedBattery.capacity} kWh)`,
+        `Battery: ${selectedBattery.name} (${selectedBattery.chemistry || "chemistry unknown"} configuration; ${selectedBattery.capacity} kWh gross)`,
         `Motor: ${selectedMotor.name} (${selectedMotor.power} kW, ${selectedMotor.torque} Nm)`,
-        `Estimated range: ${estimatedRange} miles`,
-        `Estimated component cost: ${money(estimatedCost)}`,
+        `Estimated range: ${Number.isFinite(estimatedRange) ? `${estimatedRange} miles` : "Not available"}`,
+        `Estimated conversion cost: ${estimatedCost === null || estimatedCost === undefined
+          ? conversionCostEstimate?.status === "invalid"
+            ? "Not available (cost inputs invalid)"
+            : "Not available (required costs incomplete)"
+          : money(estimatedCost)}`,
       ],
     },
     {
       title: "Estimate Assumptions",
       lines: [
-        "Range estimate uses battery capacity multiplied by 3 miles per kWh.",
-        "Component cost includes the selected battery and motor only; installation, controls, thermal systems, and other parts are excluded.",
+        batteryRangeEstimate?.basis === "usable capacity"
+          ? "Legacy range reference uses user-entered usable capacity multiplied by the legacy 3 miles per kWh efficiency assumption; it is not the primary range estimate."
+          : batteryRangeEstimate?.basis === "gross-capacity proxy"
+            ? "Legacy range reference temporarily uses gross capacity as a proxy for unknown usable capacity, multiplied by the legacy 3 miles per kWh assumption; it is not the primary range estimate."
+            : "Legacy range reference uses battery capacity multiplied by 3 miles per kWh; it is not the primary range estimate.",
+        "The itemized conversion estimate includes a complete battery-pack line, not cell-only pricing; an installed conversion-system quote is not automatically substituted.",
+        "Review supplier quote scope to avoid double-counting parts or installation already included in another line item.",
         "Estimates are for early planning and are not guarantees of performance or cost.",
       ],
     },
@@ -117,17 +198,28 @@ export const getConversionReportSections = ({
           : weightBalanceEstimate.status === "invalid"
             ? weightBalanceEstimate.errors.map((error) => `Input issue: ${error}`)
             : [`Missing inputs: ${weightBalanceEstimate.missing.join(", ")}`]),
-        "Calculation assumes level ground and includes only the entered removed drivetrain, battery, motor, and additional component masses. Other unlisted parts, occupants, suspension, and dynamic loading are excluded. Axle and GVWR comparisons use user-entered values that are not verified; they are not compliance determinations or safe-load determinations.",
+        "Calculation assumes level ground and includes only the entered removed drivetrain, battery, motor, occupants/cargo, and additional component masses. Other unlisted parts, suspension, and dynamic loading are excluded. Axle and GVWR comparisons use user-entered values that are not verified; they are not compliance determinations or safe-load determinations.",
       ],
     },
     {
       title: `Preliminary Compatibility Review: ${assessment.label}`,
       lines: [
+        `Screening classification: ${assessment.label}.`,
+        assessment.explanation || "Configuration evidence is incomplete; further investigation is required.",
         assessment.disclaimer,
+        "No live ECU or CAN commands are generated or transmitted.",
         "Screening basis:",
         ...(assessment.basis || []).map((item) => `- ${item}`),
         "Findings:",
         ...assessment.findings.map((finding) => `- ${finding}`),
+        "Conflicting entered constraints:",
+        ...(assessment.hardConflicts?.length
+          ? assessment.hardConflicts.map((item) => `- ${item}`)
+          : ["- None identified by the limited checks."]),
+        "Missing evidence:",
+        ...(assessment.missingEvidence?.length
+          ? assessment.missingEvidence.map((item) => `- ${item}`)
+          : ["- No missing evidence identified by the limited checks."]),
         "Recommended next steps:",
         ...(assessment.nextSteps || []).map((step) => `- ${step}`),
         "Not assessed:",
@@ -139,6 +231,187 @@ export const getConversionReportSections = ({
       lines: bom.map((item) => `- ${item}`),
     },
   ];
+
+  sections.push(
+    {
+      title: "Project Status",
+      lines: [
+        `Current stage: ${readiness?.currentStage || stage}.`,
+        `Next stage: ${readiness?.nextStage || "No further stage"}.`,
+      ],
+    },
+    {
+      title: "Advancement Requirements",
+      lines: [
+        "Requirements to advance:",
+        ...(readiness?.requirementsToAdvance?.length
+          ? readiness.requirementsToAdvance.map((requirement) => `- ${requirement}`)
+          : ["- Project is at the final readiness stage."]),
+        `Advance allowed: ${readiness?.canAdvance ? "Yes" : "No"}.`,
+      ],
+    },
+    {
+      title: "Execution Summary",
+      lines: [
+        `Tasks: ${taskSummary.Complete} complete, ${normalizedTasks.filter((task) => task.required && task.status !== "Complete").length} required remaining, ${taskSummary.Blocked} blocked.`,
+        `BOM: ${structuredBom.filter((item) => item.classification === "Selected").length} selected, ${structuredBom.filter((item) => item.classification === "Estimated").length} estimated, ${structuredBom.filter((item) => item.classification === "Pending").length} pending, ${structuredBom.filter((item) => item.classification === "Missing").length} missing.`,
+      ],
+    },
+    {
+      title: "Task Summary",
+      lines: [
+        `Complete: ${taskSummary.Complete}; remaining: ${normalizedTasks.filter((task) => task.required && task.status !== "Complete").length}; blocked: ${taskSummary.Blocked}.`,
+        ...["Not Started", "In Progress", "Complete", "Blocked"].map((status) => `${status}: ${taskSummary[status]}.`),
+        ...normalizedTasks.map((task) => {
+          const category = CONVERSION_TASK_CATEGORIES.find(({ id }) => id === task.categoryId)?.label || task.categoryId;
+          const dependency = normalizedTasks.find((item) => item.id === task.dependency)?.title;
+          const linkedBomItem = structuredBom.find((item) => item.id === task.linkedBomItemId)?.item;
+          return `${task.title} [${category}] — ${task.status}; ${task.priority}; owner ${task.owner || "unassigned"}; due ${task.dueDate || "not set"}; depends on ${dependency || "none"}; evidence ${task.linkedEvidenceId || "not linked"}; BOM ${linkedBomItem || "not linked"}${task.required ? "; required" : "; optional"}.`;
+        }),
+      ],
+    },
+    {
+      title: "BOM Summary",
+      lines: structuredBom.map((item) => {
+        const linkedTasks = normalizedTasks.filter((task) => task.linkedBomItemId === item.id);
+        return `${item.category}: ${item.item} [${item.classification}]; associated tasks: ${linkedTasks.length ? linkedTasks.map((task) => `${task.title} (${task.status})`).join(", ") : "none"}.`;
+      }),
+    },
+    {
+      title: "Verification Summary",
+      lines: qx60
+        ? [
+            "Vehicle: Model-Level Reference Vehicle.",
+            "Vehicle matrix coverage: 23.8% Verified (5/21), model-level only.",
+            "Vehicle access required for further verification.",
+          ]
+        : ["No QX60 vehicle verification matrix is applied to this selected vehicle."],
+    },
+    {
+      title: "Traceability Summary",
+      lines: traceabilitySummary
+        ? [
+            `${traceabilitySummary.verified} verified; ${traceabilitySummary.documented} documented; ${traceabilitySummary.missing} missing; ${traceabilitySummary.verificationNeeded} needing verification; ${traceabilitySummary.superseded} superseded of ${traceabilitySummary.total} requirements.`,
+          ]
+        : ["No vehicle-specific traceability template is available."],
+    },
+    {
+      title: "Active Blockers",
+      lines: blockers.length
+        ? blockers.flatMap((blocker) => [
+            `${blocker.priority} — ${blocker.title} [${blocker.source}]`,
+            `Reason: ${blocker.reason}`,
+            `Impact: ${blocker.impact}`,
+            `Required action: ${blocker.requiredAction}`,
+          ])
+        : [
+            "Critical Missing Evidence:",
+            ...(evidenceActions.criticalMissingEvidence.length
+              ? evidenceActions.criticalMissingEvidence.map((item) => `- ${item.label}`)
+              : ["- None recorded by the traceability template."]),
+            "Verification Blockers:",
+            ...(evidenceActions.verificationBlockers.length
+              ? evidenceActions.verificationBlockers.map((item) => `- ${item.label}: ${item.status}`)
+              : ["- None recorded by the traceability template."]),
+          ],
+    },
+    {
+      title: "Recommended Actions",
+      lines: readiness?.recommendedActions?.length
+        ? readiness.recommendedActions.map((item, index) => `${index + 1}. ${item.action} Reason: ${item.reason}`)
+        : evidenceActions.recommendedNextEvidence.length
+          ? evidenceActions.recommendedNextEvidence.map((item, index) => `${index + 1}. ${item.action}`)
+          : ["No outstanding project actions."],
+    },
+  );
+
+  sections.push({
+    title: "Conversion Cost Estimate",
+    lines: [
+      `Vehicle class for labor assumptions: ${conversionCostInputs?.vehicleClass || "Not entered"}.`,
+      `Battery configuration: ${selectedBattery?.chemistry || "chemistry unknown"}; ${selectedBattery?.capacity ?? "Unknown"} kWh nominal / ${selectedBattery?.usableCapacityKWh ?? "Unknown"} kWh usable.`,
+      ...["low", "expected", "high"].flatMap((scenario) => {
+        const result = conversionCostEstimate?.scenarios?.[scenario];
+        const label = `${scenario[0].toUpperCase() + scenario.slice(1)} scenario`;
+        if (!result) return [`${label}: Not calculated.`];
+        return [
+          `${label} total: ${conversionCostEstimate.status === "invalid"
+            ? "Invalid inputs; not a reportable total"
+            : result.complete ? money(result.total) : "Incomplete"}; priced subtotal ${money(result.knownSubtotal)}.`,
+          ...result.lineItems.map((line) => `${label} - ${line.label}: ${money(line.cost)} (${line.pricingStatus === "supplier-quote" && scenario === "expected" ? `user-entered supplier quote${line.supplierName ? ` from ${line.supplierName}` : ""}` : "estimate / planning assumption"}).`),
+        ];
+      }),
+      `Expected cost per usable kWh: ${conversionCostEstimate?.scenarios?.expected?.costPerUsableKWh !== null
+        && conversionCostEstimate?.scenarios?.expected?.costPerUsableKWh !== undefined
+        ? money(conversionCostEstimate.scenarios.expected.costPerUsableKWh)
+        : "Not available (requires a complete expected total and usable battery capacity)"}.`,
+      `Largest expected cost drivers among priced lines: ${conversionCostEstimate?.largestCostDrivers?.length
+        ? conversionCostEstimate.largestCostDrivers.map((line) => `${line.label} ${money(line.cost)}`).join("; ")
+        : "None entered"}.`,
+      `Affordability investigation target: $15,000; ${conversionCostEstimate?.targetComparison?.complete
+        ? `complete expected estimate is ${conversionCostEstimate.targetComparison.underTarget ? "at or below" : "above"} target by ${money(Math.abs(conversionCostEstimate.targetComparison.differenceUsd))}.`
+        : `${conversionCostEstimate?.status === "invalid" ? "invalid inputs" : "incomplete total"} cannot be compared to target.`}`,
+      ...(conversionCostEstimate?.missing || []).map((item) => `Missing cost: ${item}.`),
+      ...(conversionCostEstimate?.errors || []).map((error) => `Cost input issue: ${error}`),
+      conversionCostEstimate?.quoteDisclaimer || "Supplier quotations and their supporting information are user-entered and not independently verified.",
+      ...COST_CATEGORIES_FOR_REPORT.map((category) => {
+        const line = conversionCostInputs?.lineItems?.[category.id];
+        if (!line || line.pricingStatus !== "supplier-quote") return null;
+        return `${category.label} quote details: ${line.supplierName || "supplier not entered"}; reference ${line.quoteReference || "not entered"}; date ${line.quotedAt || "not entered"}; source ${line.sourceUrl || "not entered"}; notes ${line.notes || "none"}.`;
+      }).filter(Boolean),
+      "Cost estimates are preliminary and not guaranteed; do not treat an estimate or entered supplier quote as a confirmed final installed price.",
+    ],
+  });
+
+  sections.push({
+    title: "Improved Range Calculator",
+    lines: [
+      `Usable battery capacity: ${selectedBattery.usableCapacityKWh ?? "Unknown"} kWh; gross capacity is never substituted in this calculator.`,
+      `Energy consumption classification: ${rangeInputs?.efficiencySource || "not entered"}.`,
+      `Entered expected baseline consumption: ${rangeInputs?.energyConsumptionKWhPerMile ?? "Not entered"} kWh/mile.`,
+      rangeInputs?.efficiencySourceNotes
+        ? `Consumption source notes: ${rangeInputs.efficiencySourceNotes}`
+        : "Consumption source notes: Not provided.",
+      getSourceLine(rangeInputs, "efficiencySourceUrl", "Energy consumption"),
+      "Entered range-calculator assumptions:",
+      ...RANGE_INPUT_FIELDS.map(([key, label, unit]) => `${label}: ${valueWithUnit(rangeInputs?.[key], unit)}`),
+      `Primary expected range: ${rangeEstimate?.scenarios?.expected?.rangeMiles ?? "Not available"} miles.`,
+      ...["conservative", "expected", "optimistic"].map((scenario) => {
+        const value = rangeEstimate?.scenarios?.[scenario];
+        return `${scenario[0].toUpperCase() + scenario.slice(1)} scenario: ${value
+          ? `${value.rangeMiles} miles at ${value.consumptionKWhPerMile.toFixed(3)} kWh/mile`
+          : "Not available"}.`;
+      }),
+      ...(rangeEstimate?.errors || []).map((error) => `Range input issue: ${error}`),
+      ...(rangeEstimate?.assumptions || []).map((assumption) => `Range assumption: ${assumption}`),
+      rangeEstimate?.status === "calculated"
+        ? "Range formula: usable battery energy (kWh) divided by adjusted consumption (kWh/mile). This planning estimate is not guaranteed real-world range."
+        : "Enter usable battery capacity and valid consumption assumptions to calculate range. Estimates are not guaranteed real-world range.",
+    ],
+  });
+
+  sections.push({
+    title: "Battery Configuration",
+    lines: [
+      `Chemistry: ${selectedBattery.chemistry || "Unknown"}`,
+      `Gross capacity: ${selectedBattery.capacity ?? "Unknown"} kWh (${selectedBattery.specificationProvenance?.grossCapacityKWh?.status || "legacy/unclassified"})`,
+      `Usable capacity: ${selectedBattery.usableCapacityKWh ?? "Unknown"} kWh (${selectedBattery.specificationProvenance?.usableCapacityKWh?.status || "unknown"})`,
+      `Estimated pack weight: ${selectedBattery.weightLb ?? "Unknown"} lb`,
+      `Pack dimensions (L x W x H): ${selectedBattery.dimensions?.lengthMm ?? "Unknown"} x ${selectedBattery.dimensions?.widthMm ?? "Unknown"} x ${selectedBattery.dimensions?.heightMm ?? "Unknown"} mm`,
+      `Nominal voltage: ${selectedBattery.voltageV ?? "Unknown"} V`,
+      `Maximum discharge power: ${selectedBattery.maxDischargePowerKw ?? "Unknown"} kW`,
+      `Charging: AC ${selectedBattery.charging?.acPowerKw ?? "Unknown"} kW; DC ${selectedBattery.charging?.dcPowerKw ?? "Unknown"} kW; maximum rate ${selectedBattery.charging?.maxChargeRateC ?? "Unknown"} C`,
+      `Cell-only price: ${money(selectedBattery.costs?.cellPrice)}`,
+      `Complete battery-pack price: ${money(selectedBattery.costs?.completePackPrice ?? selectedBattery.cost)}`,
+      `Installed conversion-system price (separate): ${money(selectedBattery.costs?.installedConversionSystemPrice)}`,
+      `BMS requirements: ${selectedBattery.requirements?.bms || "Unknown"}`,
+      `Thermal management requirements: ${selectedBattery.requirements?.thermalManagement || "Unknown"}`,
+      `Supplier: ${selectedBattery.supplier?.name || "Unknown"}${selectedBattery.supplier?.url ? ` (${selectedBattery.supplier.url}; user-provided)` : ""}`,
+      `Warranty: ${selectedBattery.warranty?.years ?? "Unknown"} years / ${selectedBattery.warranty?.miles ?? "Unknown"} miles`,
+      `Warranty assumptions: ${selectedBattery.warranty?.assumptions || "Not provided"}`,
+      "Battery specifications and supplier details are planning inputs; verify against pack- and supplier-specific documentation.",
+    ],
+  });
 
   return sections;
 };

@@ -14,11 +14,12 @@ The following table indicates which versions currently receive security updates.
 
 | Version | Supported |
 |----------|-----------|
-| 1.x | ✅ Yes |
-| 0.9.x | ✅ Yes |
-| 0.8.x and earlier | ❌ No |
+| 0.4.x (including release candidates) | Best-effort during active development |
+| 0.3.x and earlier | No guaranteed security updates |
 
-As the project evolves, supported versions may change.
+CEVOS is pre-1.0 software; security support and maintenance windows are not guaranteed. The v0.4.0 release candidate is intended for local evaluation, not deployment as a public service. Project APIs have Identity/JWT authentication and owner-based roles, with TOTP MFA for administrators and engineers; cross-origin access requires explicitly configured origins. Production MFA operations, password recovery, organization sharing, and an independent deployment security review remain outstanding.
+
+See the [security and operational readiness review](docs/security-operational-readiness.md) for the threat model, open risks, recovery plan, and deployment gates.
 
 ---
 

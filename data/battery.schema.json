@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "C-EVOS battery configuration",
+  "type": "object",
+  "required": ["id", "name", "capacity", "cost", "weightLb", "weightSourceUrl"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "capacity": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Legacy field retained as gross pack capacity in kWh."
+    },
+    "cost": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Legacy field retained as a complete battery-pack price in USD; null when unknown."
+    },
+    "entryStatus": {
+      "enum": ["user-provided", "estimated"],
+      "description": "Default provenance classification for new values entered in the configuration interface."
+    },
+    "weightLb": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "weightSourceUrl": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "chemistry": {
+      "enum": ["LFP", "NMC", "Sodium-ion", null],
+      "description": "Null is unknown; do not infer chemistry from a product tier."
+    },
+    "usableCapacityKWh": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0
+    },
+    "packSpecificEnergyWhKg": {
+      "type": ["number", "null"],
+      "exclusiveMinimum": 0,
+      "description": "Optional explicitly entered pack-level assumption used only to estimate pack mass; no chemistry default is applied."
+    },
+    "workhorseTier": {
+      "type": ["string", "null"],
+      "enum": ["Workhorse 50", "Workhorse 60", "Workhorse 80", null]
+    },
+    "intendedVehicleSegment": { "type": ["string", "null"] },
+    "packageDescription": { "type": ["string", "null"] },
+    "dimensions": {
+      "type": "object",
+      "required": ["lengthMm", "widthMm", "heightMm"],
+      "properties": {
+        "lengthMm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "widthMm": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "heightMm": { "type": ["number", "null"], "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "voltageV": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "maxDischargePowerKw": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+    "charging": {
+      "type": "object",
+      "required": ["acPowerKw", "dcPowerKw", "maxChargeRateC"],
+      "properties": {
+        "acPowerKw": { "type": ["number", "null"], "minimum": 0 },
+        "dcPowerKw": { "type": ["number", "null"], "minimum": 0 },
+        "maxChargeRateC": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "costs": {
+      "type": "object",
+      "required": ["currency", "cellPrice", "completePackPrice", "installedConversionSystemPrice"],
+      "properties": {
+        "currency": { "const": "USD" },
+        "cellPrice": { "type": ["number", "null"], "minimum": 0 },
+        "completePackPrice": { "type": ["number", "null"], "minimum": 0 },
+        "installedConversionSystemPrice": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "requirements": {
+      "type": "object",
+      "required": ["bms", "thermalManagement"],
+      "properties": {
+        "bms": { "type": ["string", "null"] },
+        "thermalManagement": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "supplier": {
+      "type": "object",
+      "required": ["name", "url"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"], "format": "uri", "pattern": "^https://" }
+      },
+      "additionalProperties": false
+    },
+    "warranty": {
+      "type": "object",
+      "required": ["years", "miles", "assumptions"],
+      "properties": {
+        "years": { "type": ["number", "null"], "minimum": 0 },
+        "miles": { "type": ["number", "null"], "minimum": 0 },
+        "assumptions": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "measurementOverride": {
+      "type": "object",
+      "required": ["packWeightLb", "engineerName", "engineerCredential", "measuredAt", "evidenceUrl", "notes", "applied", "previousPackWeightLb", "previousPackWeightProvenance"],
+      "properties": {
+        "packWeightLb": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "engineerName": { "type": ["string", "null"] },
+        "engineerCredential": { "type": ["string", "null"] },
+        "measuredAt": { "type": ["string", "null"], "format": "date" },
+        "evidenceUrl": { "type": ["string", "null"], "format": "uri", "pattern": "^https://" },
+        "notes": { "type": ["string", "null"] },
+        "applied": { "type": "boolean" },
+        "previousPackWeightLb": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "previousPackWeightProvenance": {
+          "type": ["object", "null"],
+          "required": ["status", "notes"],
+          "properties": {
+            "status": { "enum": ["verified", "estimated", "user-provided", "legacy-unverified", "unknown"] },
+            "notes": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "specificationProvenance": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status", "notes"],
+        "properties": {
+          "status": {
+            "enum": ["verified", "estimated", "user-provided", "legacy-unverified", "unknown"]
+          },
+          "notes": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": true
+}

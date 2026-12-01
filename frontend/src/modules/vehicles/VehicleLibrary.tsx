@@ -1,5 +1,5 @@
 import VehicleCard from "./VehicleCard";
-import vehicles from "../../data/vehicles.json";
+import vehicles from "../../data/vehicles.js";
 
 export default function VehicleLibrary() {
   return (

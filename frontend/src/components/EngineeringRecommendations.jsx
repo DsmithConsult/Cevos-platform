@@ -1,15 +1,16 @@
+import { getUniquePresentationItems } from "./EngineeringValidation";
+
 export default function EngineeringRecommendations({
   recommendations,
 }) {
-  return (
-    <>
-      <h2>Conversion Recommendations</h2>
+  const actions = getUniquePresentationItems(recommendations);
 
-      <ul>
-       {recommendations.map((item, index) => (
-  <li key={index}>{item}</li>
-))}
-      </ul>
-    </>
+  return (
+    <details>
+      <summary>Recommended Actions ({actions.length})</summary>
+      {actions.length
+        ? <ol>{actions.map((item) => <li key={item}>{item}</li>)}</ol>
+        : <p>No separate recommended actions.</p>}
+    </details>
   );
 }

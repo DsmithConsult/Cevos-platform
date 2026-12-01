@@ -16,6 +16,11 @@ const AXLE_RATING_FIELDS = {
   grossVehicleWeightRatingLb: "Gross vehicle weight rating",
 };
 
+const OPTIONAL_PAYLOAD_FIELDS = {
+  occupantsCargoWeightLb: "Occupants and cargo weight",
+  occupantsCargoPositionIn: "Occupants and cargo position",
+};
+
 const parseNumber = (value) => {
   if (value === "" || value === null || value === undefined) return null;
   const parsed = Number(value);
@@ -29,12 +34,41 @@ export const getWeightBalanceEstimate = (inputs) => {
   const axleRatings = Object.fromEntries(
     Object.keys(AXLE_RATING_FIELDS).map((field) => [field, parseNumber(inputs?.[field])])
   );
+  const optionalPayload = Object.fromEntries(
+    Object.keys(OPTIONAL_PAYLOAD_FIELDS).map((field) => [field, parseNumber(inputs?.[field])])
+  );
   const missing = Object.entries(FIELD_LABELS)
     .filter(([field]) => values[field] === null
       && !(field === "removedDrivetrainPositionIn" && values.removedDrivetrainWeightLb === 0))
     .map(([, label]) => label);
 
   const errors = [];
+  const hasPayloadWeight = inputs?.occupantsCargoWeightLb !== ""
+    && inputs?.occupantsCargoWeightLb !== null
+    && inputs?.occupantsCargoWeightLb !== undefined;
+  const hasPayloadPosition = inputs?.occupantsCargoPositionIn !== ""
+    && inputs?.occupantsCargoPositionIn !== null
+    && inputs?.occupantsCargoPositionIn !== undefined;
+  if (hasPayloadWeight && optionalPayload.occupantsCargoWeightLb === null) {
+    errors.push("Occupants and cargo weight must be a non-negative number when provided.");
+  } else if (optionalPayload.occupantsCargoWeightLb < 0) {
+    errors.push("Occupants and cargo weight cannot be negative.");
+  }
+  if (hasPayloadPosition && optionalPayload.occupantsCargoPositionIn === null) {
+    errors.push("Occupants and cargo position must be a number when provided.");
+  }
+  if (optionalPayload.occupantsCargoWeightLb > 0 && !hasPayloadPosition) {
+    missing.push(OPTIONAL_PAYLOAD_FIELDS.occupantsCargoPositionIn);
+  }
+  if (optionalPayload.occupantsCargoWeightLb === null && hasPayloadPosition) {
+    errors.push("Enter occupants and cargo weight when a position is provided.");
+  }
+  if (optionalPayload.occupantsCargoWeightLb > 0
+      && optionalPayload.occupantsCargoPositionIn !== null
+      && (optionalPayload.occupantsCargoPositionIn < 0
+        || optionalPayload.occupantsCargoPositionIn > values.wheelbaseIn)) {
+    errors.push("Occupants and cargo position must be between 0 and the wheelbase.");
+  }
   for (const [field, label] of Object.entries(AXLE_RATING_FIELDS)) {
     if (inputs?.[field] !== "" && inputs?.[field] !== null && inputs?.[field] !== undefined
         && (axleRatings[field] === null || axleRatings[field] <= 0)) {
@@ -93,6 +127,9 @@ export const getWeightBalanceEstimate = (inputs) => {
   applyLoad(-values.removedDrivetrainWeightLb, values.removedDrivetrainPositionIn ?? 0);
   applyLoad(values.batteryWeightLb, values.batteryPositionIn);
   applyLoad(values.motorWeightLb, values.motorPositionIn);
+  if (optionalPayload.occupantsCargoWeightLb > 0) {
+    applyLoad(optionalPayload.occupantsCargoWeightLb, optionalPayload.occupantsCargoPositionIn);
+  }
   additionalComponents.forEach((component) => {
     const sign = component.direction === "removed" ? -1 : 1;
     applyLoad(sign * Number(component.weightLb), Number(component.positionIn));
@@ -142,5 +179,7 @@ export const EMPTY_WEIGHT_BALANCE_INPUTS = Object.freeze({
   motorWeightLb: "",
   motorWeightSourceUrl: "",
   motorPositionIn: "",
+  occupantsCargoWeightLb: "",
+  occupantsCargoPositionIn: "",
   additionalComponents: [],
 });

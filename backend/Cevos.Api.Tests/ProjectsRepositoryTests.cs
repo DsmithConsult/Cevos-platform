@@ -47,7 +47,7 @@ public class ProjectsRepositoryTests
     public async Task UpdateAndDeleteReturnNotFoundForUnknownProjects()
     {
         Assert.Null(await _repository.UpdateAsync(99, CreateProject()));
-        Assert.False(await _repository.DeleteAsync(99));
+        Assert.False(await _repository.DeleteAsync(99, new ProjectActor(Guid.NewGuid(), true)));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class ProjectsRepositoryTests
     {
         var created = await _repository.CreateAsync(CreateProject());
 
-        Assert.True(await _repository.DeleteAsync(created.Id));
+        Assert.True(await _repository.DeleteAsync(created.Id, new ProjectActor(Guid.NewGuid(), true)));
         Assert.Null(await _repository.GetByIdAsync(created.Id));
     }
 

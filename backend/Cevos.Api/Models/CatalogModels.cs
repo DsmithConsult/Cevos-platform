@@ -1,3 +1,5 @@
+using Cevos.Api.Data;
+
 namespace Cevos.Api.Models;
 
 public class Vehicle
@@ -85,6 +87,54 @@ public class Project
     public int? Power { get; set; }
     public int? Torque { get; set; }
     public int? ReadinessScore { get; set; }
+    public string ProjectUid { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public string RevisionId { get; set; } = string.Empty;
+    public string ProjectDataJson { get; set; } = "{}";
+    public int? ExpectedRevision { get; set; }
+    public Guid? OwnerUserId { get; set; }
+    public ProjectActor? Actor { get; set; }
+    public List<ProjectVersion> VersionHistory { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class ProjectVersion
+{
+    public int Revision { get; set; }
+    public string RevisionId { get; set; } = string.Empty;
+    public DateTimeOffset SavedAt { get; set; }
+    public string ChangeSummary { get; set; } = string.Empty;
+    public string ChangesJson { get; set; } = "[]";
+    public string SnapshotJson { get; set; } = "{}";
+}
+
+public sealed class Organization
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class User
+{
+    public Guid Id { get; set; }
+    public Guid? OrganizationId { get; set; }
+    public string? ExternalSubject { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class EvidenceRecord
+{
+    public string EvidenceId { get; set; } = string.Empty;
+    public string RequirementId { get; set; } = string.Empty;
+    public string System { get; set; } = string.Empty;
+    public string VerificationStatus { get; set; } = "Unverified";
+    public string RecordJson { get; set; } = "{}";
+}
+
+public sealed class CompatibilityReview
+{
+    public long ProjectVersionId { get; set; }
+    public string ReviewJson { get; set; } = "{}";
 }
