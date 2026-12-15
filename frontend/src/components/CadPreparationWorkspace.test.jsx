@@ -4,8 +4,49 @@ import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@te
 import { afterEach, expect, test, vi } from "vitest";
 import CadPreparationWorkspace from "./CadPreparationWorkspace";
 import useBuildConfiguration from "../hooks/useBuildConfiguration";
+import { getSilhouetteArchetype, getSilhouetteDimensions } from "./CadPackagingViewport";
+import { buildSharedProjectConfiguration, getSharedModuleConfiguration } from "../services/projectConfiguration";
 
 afterEach(cleanup);
+
+test("detects vehicle archetypes using identity, body style and dimensional fallback", () => {
+  expect(getSilhouetteArchetype({ model: "F-250 Super Duty" })).toBe("Pickup Truck");
+  expect(getSilhouetteArchetype({ model: "Transit Connect" })).toBe("Cargo Van / Step Van / Cutaway");
+  expect(getSilhouetteArchetype({ model: "QX60" })).toBe("SUV / Crossover");
+  expect(getSilhouetteArchetype({ model: "Camry" })).toBe("Sedan / Coupe");
+  expect(getSilhouetteArchetype({ make: "Ram", model: "2500" })).toBe("Pickup Truck");
+  expect(getSilhouetteArchetype({ model: "E-350 Super Duty Cutaway" })).toBe("Cargo Van / Step Van / Cutaway");
+  expect(getSilhouetteArchetype({ model: "Model 3" })).toBe("Sedan / Coupe");
+  expect(getSilhouetteArchetype({ trim: "Extended cab pickup" })).toBe("Pickup Truck");
+  expect(getSilhouetteArchetype({ bodyStyle: "Pickup Truck" })).toBe("Pickup Truck");
+  expect(getSilhouetteArchetype({}, { heightIn: 100, wheelbaseIn: 140 })).toBe("Cargo Van / Step Van / Cutaway");
+  expect(getSilhouetteArchetype({}, {})).toBe("Generic Reference");
+});
+
+test("converts supplied exterior dimensions to meters without changing their ratios", () => {
+  const dimensions = getSilhouetteDimensions({ lengthIn: 250, widthIn: 80, heightIn: 100, wheelbaseIn: 158 });
+  expect(dimensions.length).toBeCloseTo(6.35, 10);
+  expect(dimensions.width).toBeCloseTo(2.032, 10);
+  expect(dimensions.height).toBeCloseTo(2.54, 10);
+  expect(dimensions.wheelbase).toBeCloseTo(4.0132, 10);
+  expect(getSilhouetteDimensions({ lengthIn: null }).length).toBe(4.83);
+});
+
+test.each([
+  [{ make: "Ford", model: "F-150", trim: "XLT SuperCrew" }, "Pickup Truck (Ladder Frame)"],
+  [{ make: "Freightliner", model: "MT45 Step Van" }, "Cargo Van / Step Van / Cutaway"],
+  [{ make: "Infiniti", model: "QX60" }, "SUV / Crossover"],
+  [{ make: "Toyota", model: "Camry" }, "Sedan / Coupe"],
+])("projects donor metadata into the planning silhouette badge", (vehicle, expected) => {
+  const exterior = { lengthIn: 200, widthIn: 80, heightIn: 70, wheelbaseIn: 120 };
+  const draft = { id: "vehicle-test", vehicleConfiguration: { ...vehicle, ...exterior } };
+  const sharedConfiguration = buildSharedProjectConfiguration(draft);
+  const projected = getSharedModuleConfiguration({ ...draft, sharedConfiguration }, "cad-workspace");
+  render(<CadPreparationWorkspace configuration={projected} />);
+  expect(screen.getByText(`3D Planning Silhouette: ${expected} · Illustrative reference`)).toBeTruthy();
+  expect(screen.getByText("Measured Donor CAD: Not Available")).toBeTruthy();
+  expect(screen.getByText("3D preview unavailable")).toBeTruthy();
+});
 
 const configuration = {
   vehicleGeometry: {

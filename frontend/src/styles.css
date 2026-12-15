@@ -3938,9 +3938,10 @@ button {
   border-radius: 6px;
   display: grid;
   gap: 6px;
-  grid-template-columns: repeat(3, minmax(100px, 1fr));
+  flex: 1 1 340px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  min-width: 340px;
+  min-width: 0;
   padding: 8px 10px;
 }
 
@@ -3953,8 +3954,11 @@ button {
 
 .cad-placement-offsets label {
   display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) 38px;
+  grid-template-columns: auto minmax(0, 1fr) 38px;
+  min-width: 0;
 }
+
+.cad-viewport-toolbar .cad-placement-offsets input[type="range"] { width: 100%; min-width: 0; }
 
 .cad-placement-offsets output {
   color: var(--text-primary);
@@ -4220,6 +4224,10 @@ button {
 }
 
 @media (max-width: 560px) {
+  .cad-placement-offsets {
+    grid-template-columns: 1fr;
+  }
+
   body {
     padding: 12px;
   }

@@ -1,14 +1,38 @@
-import React, { useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { ContactShadows, Grid, OrbitControls } from "@react-three/drei";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { ContactShadows, Edges, Grid, OrbitControls } from "@react-three/drei";
+import { DoubleSide, Shape } from "three";
 
 const INCH_TO_M = 0.0254;
 const MM_TO_M = 0.001;
 
 const toNumber = (value) => {
+  if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
+
+export function getSilhouetteArchetype(vehicle = {}, exterior = {}) {
+  const identity = `${vehicle.make ?? ""} ${vehicle.model ?? ""} ${vehicle.trim ?? ""}`.toLowerCase();
+  const bodyStyle = String(vehicle.bodyStyle ?? "").toLowerCase();
+  if (/\b(transit|sprinter|promaster|express|e-?350|mt-?45|van|cutaway)\b/.test(identity)
+      || /\b(van|cutaway)\b/.test(bodyStyle)) return "Cargo Van / Step Van / Cutaway";
+  if (/\b(f-?150|f-?250|silverado|sierra|ram\s*(1500|2500)|tacoma|tundra|colorado|frontier|ranger|pickup|truck)\b/.test(identity)
+      || /\b(pickup|truck)\b/.test(bodyStyle)) return "Pickup Truck";
+  if (/\b(qx60|explorer|highlander|4runner|wrangler|bronco|tahoe|expedition|yukon|grand cherokee|durango|rav4|cr-?v|equinox|rogue|outback|forester|pilot)\b/.test(identity)
+      || /\b(suv|crossover|sport utility|wagon)\b/.test(bodyStyle)) return "SUV / Crossover";
+  if (/\b(accord|civic|camry|corolla|model 3|sedan|coupe)\b/.test(identity)
+      || /\b(sedan|coupe|saloon)\b/.test(bodyStyle)) return "Sedan / Coupe";
+  const height = toNumber(exterior.heightIn);
+  const wheelbase = toNumber(exterior.wheelbaseIn);
+  if (height > 0 && wheelbase > 0) {
+    const proportion = height / wheelbase;
+    if (proportion >= 0.68) return "Cargo Van / Step Van / Cutaway";
+    if (proportion >= 0.58) return "SUV / Crossover";
+    return "Sedan / Coupe";
+  }
+  return "Generic Reference";
+}
 
 const statusColor = {
   measured: "#4ade80",
@@ -73,43 +97,80 @@ function PartBox({ name, dimensions, position, placementOffset = { x: 0, y: 0, z
   );
 }
 
-function VehicleShell({ exterior, wireframe, onInspect }) {
-  const length = inchesToMeters(exterior.lengthIn) ?? 4.83;
-  const width = inchesToMeters(exterior.widthIn) ?? 1.83;
-  const height = inchesToMeters(exterior.heightIn) ?? 1.42;
-  const wheelbase = inchesToMeters(exterior.wheelbaseIn) ?? 2.79;
-  const wheelRadius = 0.34;
-  const wheelWidth = 0.22;
+export function getSilhouetteDimensions(exterior = {}) {
+  const dimension = (value, fallback) => {
+    const meters = inchesToMeters(value);
+    return meters > 0 ? meters : fallback;
+  };
+  return {
+    length: dimension(exterior.lengthIn, 4.83),
+    width: dimension(exterior.widthIn, 1.83),
+    height: dimension(exterior.heightIn, 1.42),
+    wheelbase: dimension(exterior.wheelbaseIn, 2.79),
+  };
+}
+
+const SILHOUETTE_PROFILES = {
+  "Pickup Truck": [[-0.5, 0], [0.5, 0], [0.5, 0.42], [0.42, 0.53], [0.22, 0.56], [0.13, 0.91], [0.05, 1], [-0.19, 1], [-0.25, 0.91], [-0.25, 0.48], [-0.5, 0.48]],
+  "Cargo Van / Step Van / Cutaway": [[-0.5, 0], [0.5, 0], [0.5, 0.33], [0.45, 0.43], [0.34, 0.45], [0.25, 0.91], [0.18, 1], [-0.48, 1], [-0.5, 0.93]],
+  "SUV / Crossover": [[-0.5, 0], [0.5, 0], [0.5, 0.35], [0.42, 0.47], [0.25, 0.51], [0.12, 0.9], [0.03, 1], [-0.34, 1], [-0.45, 0.88], [-0.5, 0.38]],
+  "Sedan / Coupe": [[-0.5, 0], [0.5, 0], [0.5, 0.35], [0.42, 0.46], [0.24, 0.49], [0.09, 0.94], [0, 1], [-0.21, 1], [-0.34, 0.54], [-0.47, 0.47], [-0.5, 0.35]],
+  "Generic Reference": [[-0.5, 0], [0.5, 0], [0.5, 0.5], [0.3, 0.55], [0.15, 1], [-0.3, 1], [-0.5, 0.5]],
+};
+
+function VehicleShell({ exterior, archetype, wireframe, onInspect }) {
+  const { length, width, height, wheelbase } = getSilhouetteDimensions(exterior);
+  const wheelRadius = Math.min(0.34, height * 0.22);
+  const wheelWidth = Math.min(0.22, width * 0.14);
   const axleOffset = wheelbase / 2;
+  const shape = useMemo(() => {
+    const profile = SILHOUETTE_PROFILES[archetype];
+    const result = new Shape();
+    profile.forEach(([x, y], index) => {
+      if (index === 0) result.moveTo(x * length, y * height);
+      else result.lineTo(x * length, y * height);
+    });
+    result.closePath();
+    return result;
+  }, [archetype, length, height]);
+  const hasFrameRails = ["Pickup Truck", "Cargo Van / Step Van / Cutaway"].includes(archetype);
 
   return (
     <group>
       <mesh
-        position={[0, height * 0.44, 0]}
+        position={[0, 0, -width / 2]}
         onClick={(event) => {
           event.stopPropagation();
           onInspect({
-            name: "Vehicle exterior",
+            name: `${archetype} illustrative exterior`,
             dimensions: { lengthIn: exterior.lengthIn, widthIn: exterior.widthIn, heightIn: exterior.heightIn, wheelbaseIn: exterior.wheelbaseIn },
             state: "planning",
           });
         }}
       >
-        <boxGeometry args={[length, height * 0.72, width]} />
+        <extrudeGeometry args={[shape, { depth: width, bevelEnabled: false }]} />
         <meshPhysicalMaterial
           color="#94a3b8"
           transparent
-          opacity={wireframe ? 0.08 : 0.12}
+          opacity={wireframe ? 0.32 : 0.10}
           wireframe={wireframe}
+          depthWrite={false}
           roughness={0.45}
           metalness={0.25}
-          side={2}
+          side={DoubleSide}
         />
+        <Edges color="#94a3b8" threshold={25} transparent opacity={0.45} />
       </mesh>
+      {hasFrameRails && [-1, 1].map((side) => (
+        <mesh key={`rail-${side}`} position={[0, height * 0.12, side * width * 0.28]}>
+          <boxGeometry args={[wheelbase, height * 0.055, width * 0.045]} />
+          <meshStandardMaterial color="#94a3b8" transparent opacity={wireframe ? 0.7 : 0.45} wireframe={wireframe} depthWrite={false} />
+        </mesh>
+      ))}
       {[-axleOffset, axleOffset].flatMap((x) => [-1, 1].map((side) => (
         <mesh
           key={`${x}-${side}`}
-          position={[x, wheelRadius, side * (width * 0.46)]}
+          position={[x, wheelRadius, side * (width / 2 - wheelWidth / 2)]}
           rotation={[Math.PI / 2, 0, 0]}
         >
           <cylinderGeometry args={[wheelRadius, wheelRadius, wheelWidth, 24]} />
@@ -120,8 +181,36 @@ function VehicleShell({ exterior, wireframe, onInspect }) {
   );
 }
 
-function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, onInspect }) {
+function ViewControls({ exterior, cameraPreset }) {
+  const { camera, size } = useThree();
+  const controls = useRef();
+  const { length, width, height, wheelbase } = getSilhouetteDimensions(exterior);
+  const radius = Math.hypot(Math.max(length, wheelbase) / 2, width / 2, height / 2);
+  const verticalHalfAngle = camera.fov * Math.PI / 360;
+  const horizontalHalfAngle = Math.atan(Math.tan(verticalHalfAngle) * Math.max(size.width / Math.max(size.height, 1), 0.01));
+  const distance = radius / Math.sin(Math.min(verticalHalfAngle, horizontalHalfAngle)) * 1.15;
+
+  useEffect(() => {
+    const directions = {
+      iso: [1, 0.75, 1], top: [0, 1, 0.001], side: [0, 0, 1], front: [1, 0, 0],
+    };
+    const direction = directions[cameraPreset] ?? directions.iso;
+    const magnitude = Math.hypot(...direction);
+    camera.position.set(direction[0] / magnitude * distance, height / 2 + direction[1] / magnitude * distance, direction[2] / magnitude * distance);
+    camera.lookAt(0, height / 2, 0);
+    camera.updateProjectionMatrix();
+    if (controls.current) {
+      controls.current.target.set(0, height / 2, 0);
+      controls.current.update();
+    }
+  }, [camera, cameraPreset, distance, height]);
+
+  return <OrbitControls ref={controls} makeDefault minDistance={0.5} maxDistance={distance * 3} />;
+}
+
+function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, onInspect, cameraPreset }) {
   const exterior = configuration?.vehicleGeometry?.exteriorDimensions ?? {};
+  const archetype = getSilhouetteArchetype(configuration?.vehicle, exterior);
   const packaging = configuration?.packagingInputs ?? {};
   const envelope = packaging.availablePackEnvelope ?? {};
   const clearance = packaging.clearanceMm ?? {};
@@ -179,7 +268,7 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
         fadeStrength={1}
         infiniteGrid
       />
-      <VehicleShell exterior={exterior} wireframe={wireframe} onInspect={onInspect} />
+      <VehicleShell exterior={exterior} archetype={archetype} wireframe={wireframe} onInspect={onInspect} />
       <mesh
         position={[-0.15, envelopeSize[1] * 0.5 + 0.08, 0]}
         onClick={(event) => {
@@ -231,7 +320,7 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
         onInspect={(part) => onInspect({ ...part, dimensions: inverter })}
       />
       <ContactShadows position={[0, -0.01, 0]} opacity={0.45} scale={Math.max(vehicleLength * 1.3, 6)} blur={2.4} />
-      <OrbitControls makeDefault minDistance={2} maxDistance={12} />
+      <ViewControls exterior={exterior} cameraPreset={cameraPreset} />
     </>
   );
 }
@@ -266,6 +355,8 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
   const [wireframe, setWireframe] = useState(false);
   const [cameraPreset, setCameraPreset] = useState("iso");
   const [inspected, setInspected] = useState(null);
+  const archetype = getSilhouetteArchetype(configuration?.vehicle, configuration?.vehicleGeometry?.exteriorDimensions);
+  const archetypeLabel = archetype === "Pickup Truck" ? "Pickup Truck (Ladder Frame)" : archetype;
   const [webGlAvailable] = useState(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return false;
     if (/jsdom/i.test(globalThis.navigator?.userAgent || "")) return false;
@@ -278,13 +369,6 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
     }
   });
 
-  const camera = useMemo(() => ({
-    iso: [6, 4.5, 6],
-    top: [0, 8, 0.01],
-    side: [8, 1.5, 0],
-    front: [0, 1.5, 8],
-  }[cameraPreset] || [6, 4.5, 6]), [cameraPreset]);
-
   return (
     <section className="cad-viewport" aria-labelledby="cad-viewport-heading">
       <header className="cad-viewport-header">
@@ -294,6 +378,7 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
         </div>
         <div className="cad-viewport-badges">
           <span className="cad-viewport-badge cad-viewport-badge-planning">3D Planning Visualization</span>
+          <span className="cad-viewport-badge cad-viewport-badge-planning">3D Planning Silhouette: {archetypeLabel} · Illustrative reference</span>
           <span className="cad-viewport-badge cad-viewport-badge-measured">Measured Donor CAD: Not Available</span>
         </div>
       </header>
@@ -338,7 +423,7 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
       <div className="cad-viewport-stage">
         {webGlAvailable ? (
           <Canvas
-            camera={{ position: camera, fov: 38, near: 0.01, far: 100 }}
+            camera={{ position: [6, 4.5, 6], fov: 38, near: 0.01, far: 1000 }}
             shadows
             dpr={[1, 1.5]}
             gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
@@ -347,7 +432,7 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
               gl.domElement.setAttribute("role", "img");
             }}
           >
-            <Scene configuration={configuration} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} />
+            <Scene configuration={configuration} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} cameraPreset={cameraPreset} />
           </Canvas>
         ) : (
           <WebGlFallback configuration={configuration} />
