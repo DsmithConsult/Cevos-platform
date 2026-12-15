@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import CadPreparationWorkspace from "./CadPreparationWorkspace";
 
@@ -82,6 +82,43 @@ const configuration = {
     nextDataNeeded: ["Donor-specific internal geometry and mounting datums"],
   },
 };
+
+test("shows the planning viewport and a safe WebGL fallback in jsdom", () => {
+  render(<CadPreparationWorkspace configuration={configuration} />);
+
+  expect(screen.getByRole("heading", { name: "Packaging Viewport" })).toBeTruthy();
+  expect(screen.getByText("3D Planning Visualization")).toBeTruthy();
+  expect(screen.getByText("Measured Donor CAD: Not Available")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "3D Iso" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Top" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Side" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Front" })).toBeTruthy();
+  expect(screen.getByRole("slider", { name: "Explode View" })).toBeTruthy();
+  expect(screen.getByText("3D preview unavailable")).toBeTruthy();
+});
+
+test("updates battery and motor placement offsets and triggers STL/DXF exports", () => {
+  const createObjectURL = vi.fn(() => "blob:cevos-cad-test");
+  const revokeObjectURL = vi.fn();
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
+  const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+  render(<CadPreparationWorkspace configuration={configuration} />);
+
+  fireEvent.change(screen.getByRole("slider", { name: "Battery X offset (mm)" }), { target: { value: "100" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Motor Y offset (mm)" }), { target: { value: "-50" } });
+  expect(screen.getByRole("slider", { name: "Battery X offset (mm)" }).value).toBe("100");
+
+  fireEvent.click(screen.getByRole("button", { name: "Download STL" }));
+  fireEvent.click(screen.getByRole("button", { name: "Download DXF" }));
+  expect(createObjectURL).toHaveBeenCalledTimes(2);
+  expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+  expect(anchorClick).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("region", { name: "Live packaging clearance margins" })).toBeTruthy();
+
+  anchorClick.mockRestore();
+});
 
 test("shows reference data and provenance without implying donor geometry or fitment", () => {
   render(<CadPreparationWorkspace configuration={configuration} />);

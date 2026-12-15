@@ -1,8 +1,155 @@
+import React, { useState } from "react";
+import CadPackagingViewport from "./CadPackagingViewport";
+
 const formatValue = (value, unit = "") => (
   Number.isFinite(value) ? `${value} ${unit}`.trim() : "Not provided"
 );
 
 const formatStatus = (value) => value || "Unknown";
+
+const safeNumber = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
+const downloadTextFile = (contents, fileName, mimeType) => {
+  if (typeof Blob === "undefined" || typeof document === "undefined") return;
+  const blob = new Blob([contents], { type: mimeType });
+  if (typeof URL?.createObjectURL !== "function") return;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  if (typeof URL?.revokeObjectURL === "function") URL.revokeObjectURL(url);
+};
+
+const boxTriangles = (center, size) => {
+  const [cx, cy, cz] = center;
+  const [lx, ly, lz] = size;
+  const x1 = cx - lx / 2;
+  const x2 = cx + lx / 2;
+  const y1 = cy - ly / 2;
+  const y2 = cy + ly / 2;
+  const z1 = cz - lz / 2;
+  const z2 = cz + lz / 2;
+  const faces = [
+    [[x1,y1,z1],[x2,y1,z1],[x2,y2,z1],[x1,y2,z1]],
+    [[x1,y1,z2],[x1,y2,z2],[x2,y2,z2],[x2,y1,z2]],
+    [[x1,y1,z1],[x1,y1,z2],[x2,y1,z2],[x2,y1,z1]],
+    [[x2,y2,z1],[x2,y2,z2],[x1,y2,z2],[x1,y2,z1]],
+    [[x1,y1,z1],[x1,y2,z1],[x1,y2,z2],[x1,y1,z2]],
+    [[x2,y1,z1],[x2,y1,z2],[x2,y2,z2],[x2,y2,z1]],
+  ];
+  return faces.flatMap((face) => [[face[0],face[1],face[2]], [face[0],face[2],face[3]]]);
+};
+
+const triangleNormal = ([a,b,c]) => {
+  const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+  const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+  const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+  const length = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;
+  return [nx/length,ny/length,nz/length];
+};
+
+const buildStlLayout = (configuration, batteryOffset, motorOffset) => {
+  const exterior = configuration?.vehicleGeometry?.exteriorDimensions ?? {};
+  const packaging = configuration?.packagingInputs ?? {};
+  const envelope = packaging.availablePackEnvelope ?? {};
+  const battery = configuration?.components?.battery ?? {};
+  const motor = configuration?.components?.motor ?? {};
+  const inverter = configuration?.components?.inverter ?? {};
+  const batteryConfiguration = battery.configuration ?? {};
+  const batteryDimensions = battery.dimensions ?? batteryConfiguration.dimensions ?? {};
+  const vehicleLength = (safeNumber(exterior.lengthIn) ?? 190) * 25.4;
+  const vehicleWidth = (safeNumber(exterior.widthIn) ?? 72) * 25.4;
+  const vehicleHeight = (safeNumber(exterior.heightIn) ?? 56) * 25.4;
+  const batterySize = [
+    safeNumber(batteryDimensions.lengthMm) ?? 900,
+    safeNumber(batteryDimensions.widthMm) ?? 700,
+    safeNumber(batteryDimensions.heightMm) ?? 300,
+  ];
+  const motorSize = [580, 340, 340];
+  const inverterSize = [420, 180, 280];
+  const envelopeSize = [
+    safeNumber(envelope.lengthMm) ?? 1200,
+    safeNumber(envelope.widthMm) ?? 800,
+    safeNumber(envelope.heightMm) ?? 350,
+  ];
+  const solids = [
+    ["Vehicle_Envelope_Planning_Only", [0,0,vehicleHeight/2], [vehicleLength,vehicleWidth,vehicleHeight]],
+    ["Available_Pack_Envelope", [-150,0,envelopeSize[2]/2], envelopeSize],
+    ["Battery_Pack", [-150+batteryOffset.x,batteryOffset.y,batterySize[2]/2+batteryOffset.z], batterySize],
+    ["Motor_Drive_Unit", [vehicleLength*0.22+motorOffset.x,motorOffset.y,motorSize[2]/2+motorOffset.z], motorSize],
+    ["Inverter", [-vehicleLength*0.28,480,inverterSize[2]/2], inverterSize],
+  ];
+  const lines = ["solid CEVOS_Planning_Only"];
+  for (const [, center, size] of solids) {
+    for (const triangle of boxTriangles(center, size)) {
+      lines.push(`  facet normal ${triangleNormal(triangle).join(" ")}`, `    outer loop`);
+      for (const vertex of triangle) lines.push(`      vertex ${vertex.join(" ")}`);
+      lines.push(`    endloop`, `  endfacet`);
+    }
+  }
+  lines.push("endsolid CEVOS_Planning_Only");
+  return lines.join("\n");
+};
+
+const dxfLine = (x1,y1,x2,y2) => ["0","LINE","8","Packaging","10",String(x1),"20",String(y1),"11",String(x2),"21",String(y2)].join("\n");
+
+const buildDxfLayout = (configuration, batteryOffset, motorOffset) => {
+  const exterior = configuration?.vehicleGeometry?.exteriorDimensions ?? {};
+  const packaging = configuration?.packagingInputs ?? {};
+  const envelope = packaging.availablePackEnvelope ?? {};
+  const battery = configuration?.components?.battery ?? {};
+  const motor = configuration?.components?.motor ?? {};
+  const batteryConfiguration = battery.configuration ?? {};
+  const batteryDimensions = battery.dimensions ?? batteryConfiguration.dimensions ?? {};
+  const vehicleLength = (safeNumber(exterior.lengthIn) ?? 190) * 25.4;
+  const vehicleWidth = (safeNumber(exterior.widthIn) ?? 72) * 25.4;
+  const batteryLength = safeNumber(batteryDimensions.lengthMm) ?? 900;
+  const batteryWidth = safeNumber(batteryDimensions.widthMm) ?? 700;
+  const batteryHeight = safeNumber(batteryDimensions.heightMm) ?? 300;
+  const motorLength = 580;
+  const motorWidth = 340;
+  const envelopeLength = safeNumber(envelope.lengthMm) ?? 1200;
+  const envelopeWidth = safeNumber(envelope.widthMm) ?? 800;
+  const topEntities = [
+    dxfLine(-vehicleLength/2,-vehicleWidth/2,vehicleLength/2,-vehicleWidth/2),
+    dxfLine(vehicleLength/2,-vehicleWidth/2,vehicleLength/2,vehicleWidth/2),
+    dxfLine(vehicleLength/2,vehicleWidth/2,-vehicleLength/2,vehicleWidth/2),
+    dxfLine(-vehicleLength/2,vehicleWidth/2,-vehicleLength/2,-vehicleWidth/2),
+    dxfLine(-150-envelopeLength/2,-envelopeWidth/2,-150+envelopeLength/2,-envelopeWidth/2),
+    dxfLine(-150+envelopeLength/2,-envelopeWidth/2,-150+envelopeLength/2,envelopeWidth/2),
+    dxfLine(-150+envelopeLength/2,envelopeWidth/2,-150-envelopeLength/2,envelopeWidth/2),
+    dxfLine(-150-envelopeLength/2,envelopeWidth/2,-150-envelopeLength/2,-envelopeWidth/2),
+  ];
+  const batteryX = -150+batteryOffset.x;
+  const batteryY = batteryOffset.y;
+  topEntities.push(
+    dxfLine(batteryX-batteryLength/2,batteryY-batteryWidth/2,batteryX+batteryLength/2,batteryY-batteryWidth/2),
+    dxfLine(batteryX+batteryLength/2,batteryY-batteryWidth/2,batteryX+batteryLength/2,batteryY+batteryWidth/2),
+    dxfLine(batteryX+batteryLength/2,batteryY+batteryWidth/2,batteryX-batteryLength/2,batteryY+batteryWidth/2),
+    dxfLine(batteryX-batteryLength/2,batteryY+batteryWidth/2,batteryX-batteryLength/2,batteryY-batteryWidth/2),
+  );
+  const motorX = vehicleLength*0.22+motorOffset.x;
+  const motorY = motorOffset.y;
+  topEntities.push(
+    dxfLine(motorX-motorLength/2,motorY-motorWidth/2,motorX+motorLength/2,motorY-motorWidth/2),
+    dxfLine(motorX+motorLength/2,motorY-motorWidth/2,motorX+motorLength/2,motorY+motorWidth/2),
+    dxfLine(motorX+motorLength/2,motorY+motorWidth/2,motorX-motorLength/2,motorY+motorWidth/2),
+    dxfLine(motorX-motorLength/2,motorY+motorWidth/2,motorX-motorLength/2,motorY-motorWidth/2),
+  );
+  const text = [
+    "999","CEVOS 3D Planning Visualization - Not Measured Donor CAD",
+    "999","Vehicle envelope and component blocks are planning references only",
+    "0","TEXT","8","Annotations","10","0","20",String(vehicleWidth/2+100),"40","50","1","Vehicle length mm",
+    "0","TEXT","8","Annotations","10",String(batteryX),"20",String(batteryY+batteryWidth/2+80),"40","40","1",`Battery ${batteryLength} x ${batteryWidth} x ${batteryHeight} mm`,
+  ].join("\n");
+  return `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n${topEntities.join("\n")}\n${text}\n0\nENDSEC\n0\nEOF\n`;
+};
 
 function ValueList({ rows }) {
   return (
@@ -29,6 +176,8 @@ function dimensionRows(dimensions, provenance = {}) {
 }
 
 export default function CadPreparationWorkspace({ configuration, onReviewEvidence }) {
+  const [batteryOffset, setBatteryOffset] = useState({ x: 0, y: 0, z: 0 });
+  const [motorOffset, setMotorOffset] = useState({ x: 0, y: 0, z: 0 });
   const packaging = configuration.packagingInputs ?? {};
   const battery = configuration.components?.battery ?? {};
   const motor = configuration.components?.motor ?? {};
@@ -54,6 +203,37 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
   const firstMissingRequirementId = Object.values(componentEvidence)
     .flatMap((requirements) => Object.entries(requirements))
     .find(([, records]) => records.length === 0)?.[0] ?? null;
+  const currentBatteryDimensions = batteryDimensions(battery, batteryConfiguration);
+  const envelopeLength = safeNumber(packaging.availablePackEnvelope?.lengthMm);
+  const envelopeWidth = safeNumber(packaging.availablePackEnvelope?.widthMm);
+  const envelopeHeight = safeNumber(packaging.availablePackEnvelope?.heightMm);
+  const batteryLength = safeNumber(currentBatteryDimensions?.lengthMm) ?? 900;
+  const batteryWidth = safeNumber(currentBatteryDimensions?.widthMm) ?? 700;
+  const batteryHeight = safeNumber(currentBatteryDimensions?.heightMm) ?? 300;
+  const clearanceLength = safeNumber(packaging.clearanceMm?.lengthMm) ?? 0;
+  const clearanceWidth = safeNumber(packaging.clearanceMm?.widthMm) ?? 0;
+  const clearanceHeight = safeNumber(packaging.clearanceMm?.heightMm) ?? 0;
+  const liveClearance = {
+    x: envelopeLength == null ? null : envelopeLength - batteryLength - (clearanceLength * 2) - (Math.abs(batteryOffset.x) * 2),
+    y: envelopeWidth == null ? null : envelopeWidth - batteryWidth - (clearanceWidth * 2) - (Math.abs(batteryOffset.y) * 2),
+    z: envelopeHeight == null ? null : envelopeHeight - batteryHeight - (clearanceHeight * 2) - (Math.abs(batteryOffset.z) * 2),
+  };
+
+  const handlePlacementChange = (part, axis, value) => {
+    if (part === "battery") setBatteryOffset((current) => ({ ...current, [axis]: value }));
+    if (part === "motor") setMotorOffset((current) => ({ ...current, [axis]: value }));
+  };
+
+  const handleExport = (format) => {
+    const contents = format === "stl"
+      ? buildStlLayout(configuration, batteryOffset, motorOffset)
+      : buildDxfLayout(configuration, batteryOffset, motorOffset);
+    downloadTextFile(
+      contents,
+      `CEVOS-CAD-${format === "stl" ? "planning-layout.stl" : "packaging-footprint.dxf"}`,
+      format === "stl" ? "model/stl" : "application/dxf",
+    );
+  };
 
   return (
     <section className="cad-preparation-workspace" aria-labelledby="cad-preparation-heading">
@@ -68,6 +248,33 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
         This view organizes available references and assumptions. It does not create donor geometry
         or establish battery fitment.
       </p>
+
+      <section className="cad-fabrication-toolbar" aria-label="CAD and Fabrication Export">
+        <div>
+          <p className="vehicle-details-eyebrow">CAD & Fabrication Export</p>
+          <strong>Planning handoff: Fitment not performed</strong>
+        </div>
+        <div>
+          <button type="button" aria-label="Download STL" onClick={() => handleExport("stl")}>Download STL</button>
+          <button type="button" aria-label="Download DXF" onClick={() => handleExport("dxf")}>Download DXF</button>
+        </div>
+      </section>
+
+      <CadPackagingViewport
+        configuration={configuration}
+        batteryOffset={batteryOffset}
+        motorOffset={motorOffset}
+        onPlacementChange={handlePlacementChange}
+      />
+
+      <section className="cad-live-clearance" aria-label="Live packaging clearance margins">
+        <h4>Live Clearance Margins</h4>
+        <div>
+          <span>X: {liveClearance.x == null ? "Not provided" : `${Math.round(liveClearance.x)} mm remaining`}</span>
+          <span>Y: {liveClearance.y == null ? "Not provided" : `${Math.round(liveClearance.y)} mm remaining`}</span>
+          <span>Z: {liveClearance.z == null ? "Not provided" : `${Math.round(liveClearance.z)} mm remaining`}</span>
+        </div>
+      </section>
 
       <div className="cad-preparation-grid">
         <article className="cad-preparation-section">
