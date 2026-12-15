@@ -175,7 +175,7 @@ function dimensionRows(dimensions, provenance = {}) {
   ]);
 }
 
-export default function CadPreparationWorkspace({ configuration, onReviewEvidence }) {
+export default function CadPreparationWorkspace({ configuration, onReviewEvidence, onEditManualInputs }) {
   const [batteryOffset, setBatteryOffset] = useState({ x: 0, y: 0, z: 0 });
   const [motorOffset, setMotorOffset] = useState({ x: 0, y: 0, z: 0 });
   const packaging = configuration.packagingInputs ?? {};
@@ -244,6 +244,35 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
         </div>
         <strong className="cad-preparation-status">Fitment: Not Performed</strong>
       </header>
+      <section className="cad-manual-priority-banner" role="status" aria-label="Manual Measurement & Input Priority">
+        <div>
+          <p className="vehicle-details-eyebrow">Physical measurement priority</p>
+          <h4>Manual Measurement &amp; Input Priority</h4>
+          <p>
+            3D visualization uses planning assumptions until physical donor measurements are entered.
+            The following inputs still require manual donor data:
+          </p>
+          <ul>
+            {!donorGeometry.dimensions && <li>Donor internal dimensions</li>}
+            {!donorGeometry.mountingDatums && <li>Mounting datums</li>}
+            {!safeNumber(packaging.availablePackEnvelope?.lengthMm) && <li>Available pack envelope length</li>}
+            {!safeNumber(packaging.availablePackEnvelope?.widthMm) && <li>Available pack envelope width</li>}
+            {!safeNumber(packaging.availablePackEnvelope?.heightMm) && <li>Available pack envelope height</li>}
+            {!safeNumber(packaging.clearanceMm?.lengthMm) && <li>Length clearance margin</li>}
+            {!safeNumber(packaging.clearanceMm?.widthMm) && <li>Width clearance margin</li>}
+            {!safeNumber(packaging.clearanceMm?.heightMm) && <li>Height clearance margin</li>}
+          </ul>
+        </div>
+        <div className="cad-manual-priority-actions">
+          {onEditManualInputs && (
+            <button type="button" onClick={onEditManualInputs}>Enter / Edit Manual Packaging Inputs</button>
+          )}
+          {onReviewEvidence && (
+            <button type="button" onClick={() => onReviewEvidence(null)}>Review Evidence &amp; Verification</button>
+          )}
+        </div>
+      </section>
+
       <p className="cad-preparation-disclaimer">
         This view organizes available references and assumptions. It does not create donor geometry
         or establish battery fitment.

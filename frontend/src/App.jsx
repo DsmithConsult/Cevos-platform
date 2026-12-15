@@ -18,7 +18,8 @@ import { setAccessToken } from "./services/api";
 import useVehicleCatalog from "./hooks/useVehicleCatalog";
 import useBuildConfiguration from "./hooks/useBuildConfiguration";
 import useProjectManagement from "./hooks/useProjectManagement";
-import { loadProjectRevision } from "./services/projectConfiguration";
+import { buildSharedProjectConfiguration, getSharedModuleConfiguration, loadProjectRevision } from "./services/projectConfiguration";
+import CadPreparationWorkspace from "./components/CadPreparationWorkspace";
 import "./styles.css";
 
 const SharedProjectModules = React.lazy(() => import("./components/SharedProjectModules"));
@@ -28,6 +29,7 @@ const WORKFLOW_STAGES = [
   { id: "vehicle", label: "Vehicle Selection" },
   { id: "selection", label: "Battery & Motor Selection" },
   { id: "compatibility", label: "Compatibility Review" },
+  { id: "cad", label: "3D CAD & Packaging" },
   { id: "evidence", label: "Evidence & Verification" },
   { id: "tasks", label: "Task Execution" },
   { id: "bom", label: "Line-Item BOM" },
@@ -95,6 +97,45 @@ export default function App() {
     setEvidenceRequirementId(nextDestination === "evidence" ? nextRequirementId : null);
     setActiveStage(nextDestination);
   };
+  const liveCadConfiguration = useMemo(() => {
+    if (!build.selectedVehicle || !build.selectedBattery || !build.selectedMotor) return null;
+    const draft = {
+      id: build.editingProjectId,
+      projectUid: build.projectRevision.projectUid,
+      name: build.projectName,
+      status: build.buildReadinessStatus,
+      buildReadinessStatus: build.buildReadinessStatus,
+      vehicleId: String(build.selectedVehicle.id || `${build.selectedVehicle.make}-${build.selectedVehicle.model}`),
+      vehicleConfiguration: build.selectedVehicle,
+      batteryId: build.selectedBattery.id,
+      battery: build.selectedBattery.name,
+      batteryConfiguration: build.selectedBattery,
+      motorId: build.selectedMotor.id,
+      motor: build.selectedMotor.name,
+      motorConfiguration: build.selectedMotor,
+      power: build.selectedMotor.power,
+      torque: build.selectedMotor.torque,
+      workhorseComparisonInputs: build.workhorseComparisonInputs,
+      compatibilityEngineeringInputs: build.compatibilityEngineeringInputs,
+      engineeringTraceability: { schemaVersion: 1, records: build.engineeringTraceabilityRecords },
+      rangeInputs: build.rangeInputs,
+      conversionCostInputs: build.conversionCostInputs,
+      weightBalanceInputs: build.weightBalanceInputs,
+      rangeCalculation: build.rangeEstimate,
+      costCalculation: build.conversionCostEstimate,
+      weightBalanceCalculation: build.weightBalanceEstimate,
+      compatibilityCalculation: build.compatibilityAssessment,
+    };
+    const shared = buildSharedProjectConfiguration(draft, {
+      projectId: build.projectRevision.projectUid || draft.projectUid || "live-cad-workspace",
+      revision: build.projectRevision.revision || 1,
+      revisionId: build.projectRevision.revisionId || null,
+    });
+    return getSharedModuleConfiguration({
+      ...draft,
+      sharedConfiguration: shared,
+    }, "cad-workspace");
+  }, [build]);
   const activeProject = projectManagement.projects.find((project) => (
     build.projectRevision.projectUid
       ? project.projectUid === build.projectRevision.projectUid
@@ -298,6 +339,18 @@ export default function App() {
               <VehiclePackagingDiagram vehicle={build.selectedVehicle} />
             </details>
           </>}
+
+          {build.selectedVehicle && activeStage === "cad" && (
+            liveCadConfiguration ? (
+              <CadPreparationWorkspace
+                configuration={liveCadConfiguration}
+                onReviewEvidence={() => navigateToStage("evidence")}
+                onEditManualInputs={() => navigateToStage("compatibility")}
+              />
+            ) : (
+              <p>Select a vehicle, battery, and motor before opening the 3D CAD &amp; Packaging workspace.</p>
+            )
+          )}
 
           {build.selectedVehicle && activeStage === "tasks" && (
             <TaskExecutionWorkspace

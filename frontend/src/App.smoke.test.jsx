@@ -86,7 +86,7 @@ test("reference dashboard and package reflect existing evidence without changing
   expect(within(packagePanel).getByText("Phoenix HyperDrive 180", { selector: "strong" })).toBeTruthy();
   fireEvent.click(within(packagePanel).getByRole("button", { name: "Review package evidence" }));
 
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   fireEvent.click(screen.getByRole("button", { name: "Add Evidence" }));
   fireEvent.change(screen.getByLabelText("Evidence requirement"), { target: { value: "battery-weight" } });
   fireEvent.change(screen.getByLabelText("Evidence Locator"), { target: { value: "test:pack-record" } });
@@ -107,6 +107,23 @@ test("reference dashboard and package reflect existing evidence without changing
   fireEvent.click(screen.getByRole("button", { name: "Save Project" }));
   expect(within(projectHealth).getByText("Revision 1")).toBeTruthy();
 }, 15000);
+
+test("CAD and packaging workflow stage follows compatibility review", () => {
+  render(React.createElement(App));
+  const workflow = screen.getByRole("navigation", { name: "Build workflow" });
+  expect(within(workflow).getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "1. Vehicle Selection",
+    "2. Battery & Motor Selection",
+    "3. Compatibility Review",
+    "4. 3D CAD & Packaging",
+    "5. Evidence & Verification",
+    "6. Task Execution",
+    "7. Line-Item BOM",
+    "8. Suppliers & Quotes",
+    "9. Cost & Range Analysis",
+    "10. Report Generation",
+  ]);
+});
 
 test("dashboard does not present QX60 traceability coverage for another vehicle", () => {
   render(React.createElement(App));
@@ -130,7 +147,7 @@ test("readiness stage advances only after vehicle acquisition and build-record r
   fireEvent.click(within(dashboard).getByRole("button", { name: "Expand Readiness & Health" }));
   expect(within(dashboard).getByRole("button", { name: "Advance to Vehicle Located" }).disabled).toBe(true);
 
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   fireEvent.click(screen.getByRole("button", { name: "Add Evidence" }));
   fireEvent.change(screen.getByLabelText("Evidence requirement"), {
     target: { value: "vehicle-build" },
@@ -672,7 +689,7 @@ test("traceability records persist through project revisions without changing en
 
   const completionBefore = screen.getByLabelText("Overall engineering completion").value;
   const readinessBefore = screen.getByText(/Evidence readiness:/).textContent;
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   fireEvent.click(screen.getByRole("button", { name: "Add Evidence" }));
   fireEvent.change(screen.getByLabelText("Source Classification"), {
     target: { value: "OEM Owner's Manual" },
@@ -715,7 +732,7 @@ test("traceability records persist through project revisions without changing en
     classification: "Selected",
   });
 
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   fireEvent.click(screen.getByRole("button", { name: /^Edit evidence / }));
   fireEvent.change(screen.getByLabelText("Verification Status"), {
     target: { value: "Verified" },
@@ -757,7 +774,7 @@ test("traceability records persist through project revisions without changing en
   fireEvent.click(screen.getByText("Saved projects and shared project data"));
   fireEvent.click(screen.getByText("Revision history (2)"));
   fireEvent.click(screen.getByRole("button", { name: "Load revision 1" }));
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   expect(screen.getByText("Build identification section.")).toBeTruthy();
   expect(screen.getByText("Unverified", { selector: "dd" })).toBeTruthy();
 }, 45000);
@@ -775,7 +792,7 @@ test("legacy saved projects without traceability records load as an empty collec
   render(React.createElement(App));
   fireEvent.click(screen.getByText("Saved projects and shared project data"));
   fireEvent.click(screen.getByRole("button", { name: "Load", exact: true }));
-  fireEvent.click(screen.getByRole("button", { name: /Evidence & Verification/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   const traceabilitySummary = screen.getByRole("heading", {
     name: "Evidence & Verification Workspace",
   }).closest(".engineering-traceability");

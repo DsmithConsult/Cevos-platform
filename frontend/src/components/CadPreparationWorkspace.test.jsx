@@ -83,6 +83,24 @@ const configuration = {
   },
 };
 
+test("shows the manual measurement priority banner and links back to inputs", () => {
+  const onEditManualInputs = vi.fn();
+  const onReviewEvidence = vi.fn();
+  render(<CadPreparationWorkspace
+    configuration={configuration}
+    onEditManualInputs={onEditManualInputs}
+    onReviewEvidence={onReviewEvidence}
+  />);
+
+  expect(screen.getByRole("status", { name: "Manual Measurement & Input Priority" })).toBeTruthy();
+  expect(screen.getByText("Manual Measurement & Input Priority")).toBeTruthy();
+  expect(screen.getByText(/3D visualization uses planning assumptions/i)).toBeTruthy();
+  screen.getByRole("button", { name: "Enter / Edit Manual Packaging Inputs" }).click();
+  screen.getByRole("button", { name: "Review Evidence & Verification" }).click();
+  expect(onEditManualInputs).toHaveBeenCalledTimes(1);
+  expect(onReviewEvidence).toHaveBeenCalledWith(null);
+});
+
 test("shows the planning viewport and a safe WebGL fallback in jsdom", () => {
   render(<CadPreparationWorkspace configuration={configuration} />);
 
@@ -135,7 +153,7 @@ test("shows reference data and provenance without implying donor geometry or fit
   const inverterCard = screen.getByText("Inverter Reference").parentElement;
   expect(inverterCard.textContent).toContain("INV-420-R1");
   expect(inverterCard.textContent).toContain("Supplier datasheet Rev C");
-  expect(screen.getByText("Mounting datums").parentElement.textContent).toContain("Not provided");
+  expect(screen.getAllByText("Mounting datums").some((element) => element.parentElement.textContent.includes("Not provided"))).toBeTruthy();
   expect(screen.getByText("Donor-specific internal geometry and mounting datums")).toBeTruthy();
   expect(screen.getByText("cad-evidence-1")).toBeTruthy();
   expect(screen.getByText(/Physical Measurement · measurement:chassis/)).toBeTruthy();
