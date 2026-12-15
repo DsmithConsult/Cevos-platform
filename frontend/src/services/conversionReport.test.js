@@ -79,6 +79,9 @@ const makeReport = (overrides = {}) => ({
 test("report sections disclose planning inputs, estimates, assumptions, and limitations", () => {
   const sections = getConversionReportSections(makeReport());
   const text = sections.flatMap((section) => [section.title, ...section.lines]).join("\n");
+  const manualInputs = sections.find((section) => section.title === "Manual / Selected Inputs");
+  const estimatedOutputs = sections.find((section) => section.title === "Estimated / Derived Outputs");
+  const stillNeeded = sections.find((section) => section.title === "Still Needed for Calculations");
 
   assert.match(text, /Battery position from front axle: 60 in/);
   assert.match(text, /Battery weight source URL \(user-provided; not independently verified\): https:\/\/battery\.example\/spec\.pdf/);
@@ -93,6 +96,17 @@ test("report sections disclose planning inputs, estimates, assumptions, and limi
   assert.match(text, /Coarse rule-of-thumb inputs/);
   assert.match(text, /Collect supplier datasheets/);
   assert.match(text, /Physical fitment/);
+  const healthMethodology = sections.find((section) => section.title === "Project Health Methodology");
+  assert.match(healthMethodology.lines.join("\n"), /Methodology version: 1\.0\.0/);
+  assert.match(healthMethodology.lines.join("\n"), /Calibration status: Heuristic \/ Pending Future Validation/);
+  assert.match(healthMethodology.lines.join("\n"), /no donor vehicle, completed conversion program/i);
+  assert.ok(manualInputs);
+  assert.ok(estimatedOutputs);
+  assert.ok(stillNeeded);
+  assert.match(manualInputs.lines.join("\n"), /Vehicle selection: 2017 Infiniti QX60/);
+  assert.match(manualInputs.lines.join("\n"), /not independently verified/);
+  assert.match(estimatedOutputs.lines.join("\n"), /Compatibility: Preliminary screening/);
+  assert.match(estimatedOutputs.lines.join("\n"), /Range: Not calculated: inputs incomplete/);
 });
 
 test("compatibility report includes a classification, rationale, evidence gaps, conflicts, and no-command safety note", () => {
@@ -145,6 +159,26 @@ test("Conversion Package 4.0 report includes status, advancement requirements, e
       }],
     },
     conversionTasks: { "vehicle-acquisition": "Complete", measurements: "Blocked" },
+    projectBomLines: [{
+      id: "bom-motor",
+      category: "Motor",
+      description: "250 kW motor",
+      partNumber: "M-250",
+      supplier: "Example Motor Supplier",
+      quantity: 1,
+      unit: "ea",
+      lineStatus: "Selected",
+      sourcingStatus: "Quoted",
+      priority: "High",
+      unitCost: 4800,
+      currency: "USD",
+      evidenceId: "ev-motor",
+      linkedTaskId: "task-motor",
+      notes: "Dated quote",
+      required: true,
+    }],
+    suppliers: [{ id: "supplier-motor", name: "Example Motor Supplier", status: "Active" }],
+    quotes: [{ id: "quote-motor", supplierId: "supplier-motor", bomLineId: "bom-motor", quoteNumber: "M-Q100", revision: "A", issuedAt: "2026-12-01", validUntil: "2027-01-01", amount: 4800, currency: "USD", status: "Approved", sourceUrl: "https://example.test/motor-quote", evidenceId: "ev-motor" }],
     projectBom: [
       { category: "Vehicle", item: "2017 Infiniti QX60", classification: "Selected" },
       { category: "Inverter", item: "Exact inverter not recorded", classification: "Unknown" },
@@ -170,6 +204,7 @@ test("Conversion Package 4.0 report includes status, advancement requirements, e
     "BOM Summary",
     "Verification Summary",
     "Traceability Summary",
+    "Supplier & Quote Summary",
     "Active Blockers",
     "Recommended Actions",
   ]) assert.ok(sectionsByTitle.has(title), `missing ${title} section`);
@@ -178,10 +213,12 @@ test("Conversion Package 4.0 report includes status, advancement requirements, e
   assert.match(sectionsByTitle.get("Advancement Requirements").lines.join("\n"), /Certification-label record/);
   assert.match(sectionsByTitle.get("Advancement Requirements").lines.join("\n"), /Advance allowed: No/);
   assert.match(sectionsByTitle.get("Task Summary").lines.join("\n"), /Measurements \[Measurements\] — Blocked/);
-  assert.match(sectionsByTitle.get("Execution Summary").lines.join("\n"), /1 complete, 6 required remaining, 1 blocked/);
+  assert.match(sectionsByTitle.get("Execution Summary").lines.join("\n"), /1 complete, 12 required remaining, 1 blocked/);
   assert.match(sectionsByTitle.get("BOM Summary").lines.join("\n"), /Inverter: Exact inverter not recorded \[Pending\]/);
   assert.match(sectionsByTitle.get("Verification Summary").lines.join("\n"), /Model-Level Reference Vehicle/);
   assert.match(sectionsByTitle.get("Traceability Summary").lines.join("\n"), /0 verified; 0 documented; 17 missing/);
+  assert.match(sectionsByTitle.get("Supplier & Quote Summary").lines.join("\n"), /Suppliers: 1; quotes: 1/);
+  assert.match(sectionsByTitle.get("Supplier & Quote Summary").lines.join("\n"), /Example Motor Supplier/);
   assert.match(sectionsByTitle.get("Active Blockers").lines.join("\n"), /Ratings cannot be verified/);
   assert.match(sectionsByTitle.get("Recommended Actions").lines.join("\n"), /Collect the certification label/);
 });

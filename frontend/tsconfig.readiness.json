@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["vite/client"]
+  },
+  "include": [
+    "src/services/readinessConfidence.ts",
+    "src/services/readinessConfidence.test.ts",
+    "src/services/projectHealth.ts",
+    "src/services/projectHealth.test.ts",
+    "src/components/ReadinessConfidencePanel.tsx",
+    "src/components/ReadinessConfidencePanel.test.tsx",
+    "src/components/ProjectHealthDashboard.tsx",
+    "src/components/ProjectHealthDashboard.test.tsx",
+    "src/components/ProjectHealthExplainabilityWorkbench.tsx",
+    "src/components/ProjectHealthExplainabilityWorkbench.test.tsx",
+    "src/components/ProjectOverview.tsx",
+    "src/components/ProjectOverview.test.tsx"
+  ]
+}

@@ -58,9 +58,10 @@ The app loads a **2017 Infiniti QX60** demo build for exploring the workflow. Th
 | Item | Demo default | Status |
 |------|--------------|--------|
 | Vehicle | 2017 Infiniti QX60 AWD | Legacy catalog identity; verify year/trim against vehicle documentation |
-| Battery | 95 kWh pack named "NMC" | Legacy capacity and name; chemistry was inferred from the pack name only; usable capacity, weight, dimensions, and voltage are unknown |
-| Motor | Phoenix HyperDrive 250 (250 kW / 450 Nm) | Legacy catalog entry; no supplier datasheet recorded |
-| Estimated range | 285 miles | Legacy value (`legacy-unverified`); the app's range calculator instead produces conservative/expected/optimistic estimates only after usable capacity and energy consumption are entered |
+| Battery | 60 kWh LFP pack | Hypothetical demo baseline: 54 kWh usable, 790 lb, $9,500; not an exact released catalog product |
+| Motor | Phoenix HyperDrive 180 (180 kW) | Hypothetical demo baseline: $3,800; exact SKU and datasheet remain unverified |
+| Estimated range | 142 miles expected | Hypothetical planning result from 54 kWh usable energy and 0.38 kWh/mile assumptions; conservative and optimistic values remain estimates |
+| Cost scenario | $14,600 low / $19,500 expected / $24,200 high | Hypothetical planning scenario totals, not supplier quotes or engineering bids |
 | System voltage | Unknown | No voltage is recorded for any catalog battery; an earlier "400V" figure had no source and was removed |
 | 0-60 mph | Not available | An earlier "5.6 seconds" figure had no source or simulation behind it and was removed |
 
@@ -79,6 +80,24 @@ CEVOS compatibility guidance prioritizes vehicles for further investigation; it 
 Planned capabilities include physical fitment and weight-distribution analysis, interactive 3D packaging, deeper simulation, AI-supported recommendations, wiring diagrams, and organization-wide sharing. See [ROADMAP.md](ROADMAP.md) for milestones and scope.
 
 ## Run Locally
+
+### Containerized demo
+
+Requirements: Docker with Compose v2.
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8080`. The stack starts the React frontend, .NET 9 API, and PostgreSQL 16 with the ordered project/Identity/MFA migrations. Stop and remove the containers with:
+
+```bash
+docker compose down
+```
+
+The container stack is for local/private demonstration only. Its PostgreSQL volume persists project data; use `docker compose down -v` only when you intentionally want to erase that local demo data. The repository does not include production credentials or an external deployment provider. See [the recovery plan](docs/security-operational-readiness.md) before using the stack for anything beyond synthetic or approved local data.
+
+### Source development
 
 Requirements: Node.js 22+, npm, and (for the API) .NET 9 SDK plus JWT and MFA-key configuration. PostgreSQL is required for project storage and Identity; without it, the API can serve the canonical JSON vehicle catalog.
 
@@ -121,7 +140,7 @@ For optional PostgreSQL setup, ordered migrations, and catalog import instructio
 - Battery configurations retain the existing record format while allowing editable chemistry, usable capacity, pack dimensions/electrical limits, charging, supplier, BMS/thermal requirements, warranty assumptions, and separate cell/pack/installed pricing. The optional documented engineer weight override records user-claimed attribution and evidence but does not independently verify credentials; see [battery configuration](docs/battery-configuration.md).
 - The improved range calculator estimates conservative, expected, and optimistic range from usable capacity and explicitly classified energy consumption. Weight, drivetrain, aerodynamic, HVAC/accessory, and temperature adjustments are optional and editable; see [range calculator assumptions](docs/range-calculator.md).
 - The conversion-cost calculator itemizes editable low/expected/high component, labor, integration, and other costs; unknown costs stay blank, supplier quotes are clearly user-entered, and the $15,000 affordability objective is only compared against a complete expected estimate. See [conversion cost calculator assumptions](docs/conversion-cost-calculator.md).
-- Saved builds now use a shared, revisioned configuration contract for module consumers, with vehicle/component references, assumptions, saved calculations, immutable history, change tracking, report revision metadata, and configuration export. The CAD and Performance Simulator modules currently receive shared-data projections and a preview of the inputs they would use; dedicated CAD and Performance Simulator workspaces are not implemented. See [shared project configuration data flow](docs/shared-project-configuration.md).
+- Saved builds now use a shared, revisioned configuration contract for module consumers, with vehicle/component references, assumptions, saved calculations, immutable history, change tracking, report revision metadata, and configuration export. The CAD module includes a donor-agnostic preparation workspace and planning-only export; it does not create donor geometry or claim fitment. The Performance Simulator still receives a shared-data projection rather than a dedicated workspace. See [shared project configuration data flow](docs/shared-project-configuration.md).
 
 ## Known Limitations and Release Readiness
 
@@ -129,7 +148,7 @@ For optional PostgreSQL setup, ordered migrations, and catalog import instructio
 - Vehicle, range, battery, cost, compatibility, and weight outputs are planning estimates and screening only. They do not establish fitment, safety, crashworthiness, roadworthiness, or regulatory compliance. Qualified engineering review remains required for structural and high-voltage integration.
 - Vehicle data includes legacy values without recoverable source citations. Such values are labeled unverified; unknown specifications remain null.
 - Browser-local storage remains the default; PostgreSQL project persistence must be configured and enabled explicitly.
-- The shared CAD and Performance Simulator data projections exist, but dedicated CAD and simulator user interfaces are not implemented.
+- The CAD preparation workspace is available for revision-pinned references, assumptions, evidence gaps, and planning-only export. Donor-specific geometry, mounting, and fitment validation require an actual donor vehicle. The Performance Simulator still has no dedicated workspace.
 - Project API access uses Identity, JWT and owner-based roles. Administrators and engineers require TOTP MFA. Organization sharing, password recovery, MFA key rotation, and an independent deployment security review are not implemented.
 - Recovery testing has used isolated local infrastructure only; production-like RPO/RTO have not been measured.
 - The API's PostgreSQL catalog is optional. Its migration/import path is separate from project persistence.

@@ -6,9 +6,11 @@ import BillofMaterials from "./BillofMaterials";
 import ConversionCostEstimator from "./ConversionCostEstimator";
 import WeightBalanceAnalysis from "./WeightBalanceAnalysis";
 import BatteryConfiguration from "./BatteryConfiguration";
+import MotorConfiguration from "./MotorConfiguration";
 import WorkhorsePackageComparison from "./WorkhorsePackageComparison";
 import RangeCalculator from "./RangeCalculator";
 import ConversionPackageGenerator from "./ConversionPackageGenerator";
+import ExecutiveSummary from "./ExecutiveSummary";
 export default function BuildConfigurator({
   build,
   stage,
@@ -37,6 +39,7 @@ export default function BuildConfigurator({
           packages={build.workhorsePackages}
           comparisonInputs={build.workhorseComparisonInputs}
           comparisons={build.workhorseComparisons}
+          selectedBatteryId={build.selectedBattery?.id}
           onPackageChange={build.updateWorkhorsePackage}
           onComparisonInputChange={build.updateWorkhorseComparisonInput}
           onSelectPackage={build.setSelectedBattery}
@@ -46,11 +49,24 @@ export default function BuildConfigurator({
         {build.selectedBattery && (
           <BatteryConfiguration
             battery={build.selectedBattery}
+              evidenceRecords={build.engineeringTraceabilityRecords}
+              packagingInputs={build.workhorseComparisonInputs}
+              isDemoBuild={build.isDemoBuild}
             onChange={build.updateBatteryConfigurationField}
+              onNavigate={onNavigate}
           />
         )}
         <h2>Select Motor</h2>
         {build.motors.map((motor) => <button key={motor.id} onClick={() => build.setSelectedMotor(motor)} style={{ display: "block", backgroundColor: build.selectedMotor?.id === motor.id ? "#dbeafe" : "#fff" }}>{motor.name}</button>)}
+        {build.selectedMotor && (
+          <MotorConfiguration
+            motor={build.selectedMotor}
+            evidenceRecords={build.engineeringTraceabilityRecords}
+            onChange={build.updateMotorConfigurationField}
+            onNavigate={onNavigate}
+            isDemoBuild={build.isDemoBuild}
+          />
+        )}
         <ConversionPackageGenerator
           selectedVehicle={build.selectedVehicle}
           selectedBattery={build.selectedBattery}
@@ -126,8 +142,17 @@ export default function BuildConfigurator({
           <button onClick={onReset}>New Project</button>
         </div>
         {build.saveError && <p role="alert">{build.saveError}</p>}
+        <ExecutiveSummary
+          vehicle={build.selectedVehicle}
+          assessment={build.compatibilityAssessment}
+          estimatedRange={build.estimatedRange}
+          estimatedCost={build.estimatedCost}
+          conversionCostEstimate={build.conversionCostEstimate}
+          selectedBattery={build.selectedBattery}
+          selectedMotor={build.selectedMotor}
+        />
         {showReportPreview && <>
-          <ConversionReport projectName={build.currentBuild.name} projectStatus={build.buildReadinessStatus} buildReadinessStatus={build.buildReadinessStatus} readiness={build.readinessEvaluation} blockers={build.projectBlockers} conversionTasks={build.conversionTasks} projectBom={build.projectBom} engineeringTraceabilityRecords={build.engineeringTraceabilityRecords} projectId={build.projectRevision.projectUid} projectRevision={build.projectRevision.revision} revisionId={build.projectRevision.revisionId} selectedVehicle={build.selectedVehicle} selectedBattery={build.selectedBattery} selectedMotor={build.selectedMotor} estimatedRange={build.estimatedRange} batteryRangeEstimate={build.legacyRangeEstimate} rangeEstimate={build.rangeEstimate} rangeInputs={build.rangeInputs} conversionCostInputs={build.conversionCostInputs} conversionCostEstimate={build.conversionCostEstimate} estimatedCost={build.estimatedCost} assessment={build.compatibilityAssessment} weightBalanceInputs={build.weightBalanceInputs} weightBalanceEstimate={build.weightBalanceEstimate} bom={build.bom} />
+          <ConversionReport projectName={build.currentBuild.name} projectStatus={build.buildReadinessStatus} buildReadinessStatus={build.buildReadinessStatus} readiness={build.readinessEvaluation} blockers={build.projectBlockers} conversionTasks={build.conversionTasks} projectBom={build.projectBom} projectBomLines={build.projectBomLines} suppliers={build.suppliers} quotes={build.quotes} engineeringTraceabilityRecords={build.engineeringTraceabilityRecords} projectId={build.projectRevision.projectUid} projectRevision={build.projectRevision.revision} revisionId={build.projectRevision.revisionId} selectedVehicle={build.selectedVehicle} selectedBattery={build.selectedBattery} selectedMotor={build.selectedMotor} estimatedRange={build.estimatedRange} batteryRangeEstimate={build.legacyRangeEstimate} rangeEstimate={build.rangeEstimate} rangeInputs={build.rangeInputs} conversionCostInputs={build.conversionCostInputs} conversionCostEstimate={build.conversionCostEstimate} estimatedCost={build.estimatedCost} assessment={build.compatibilityAssessment} weightBalanceInputs={build.weightBalanceInputs} weightBalanceEstimate={build.weightBalanceEstimate} bom={build.bom} engineeringCompletionEntries={build.engineeringCompletionEntries} />
           <details>
             <summary>Bill of materials</summary>
             <BillofMaterials bom={build.bom} />

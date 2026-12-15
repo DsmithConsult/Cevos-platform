@@ -17,6 +17,21 @@ are not achieved service-level commitments.
 
 ## Current evidence
 
+### Candidate reconciliation (2026-12-14)
+
+- The current serialized frontend release run (`npm test -- --runInBand`)
+  completed successfully: the Node phase passed 145 tests with no failures, UI
+  Vitest tests passed, and the readiness TypeScript typecheck passed.
+- The provider-neutral Docker Compose package builds successfully. A local smoke
+  test returned HTTP 200 for `/`, `/health`, and `/api/vehicles`, and PostgreSQL 16
+  passed its health check with project/Identity/MFA migrations applied.
+- The current PostgreSQL-backed backend run reports 39 passed, 0 skipped, and
+  0 failed against PostgreSQL 16. CI now provisions an isolated `cevos_test`
+  database and sets `CEVOS_TEST_DATABASE` for the backend test step.
+- The tracked Vitest result was generated output containing a stale
+  `CadPreparationWorkspace` failure and has been removed from the candidate.
+  The frontend test command also no longer lists `procurement.test.js` twice.
+
 - [Identity and JWT configuration](../backend/Cevos.Api/Program.cs) sets a
   five-attempt, 15-minute lockout and an in-process per-IP login limiter. The
   default ASP.NET Identity password policy is used: at least six characters,
@@ -61,11 +76,13 @@ are not achieved service-level commitments.
   synthetic data to a separate disposable PostgreSQL instance and validated
   MFA and project access. Its 0.322-second marker age and 8.175-second local
   validation time are not production RPO or RTO and do not close this gate.
-- [CI](../.github/workflows/ci.yml) runs frontend and backend tests but does not
-  configure `CEVOS_TEST_DATABASE`; PostgreSQL tests require that variable and
-  are therefore not evidenced as running in that workflow. The
-  [Azure workflow](../.github/workflows/azure-deploy.yml) is a placeholder, not a
-  deployment pipeline. Repository inspection does not establish external
+- [CI](../.github/workflows/ci.yml) runs frontend and backend tests and provides
+  a disposable PostgreSQL 16 `cevos_test` database through
+  `CEVOS_TEST_DATABASE`; it does not provide production infrastructure evidence.
+  The
+  [deployment workflow](../.github/workflows/deploy.yml) is a provider-neutral
+  placeholder, not a deployment pipeline. No cloud provider is a release prerequisite.
+  Repository inspection does not establish external
   infrastructure or operational controls.
 
 ## Security review findings
@@ -143,7 +160,7 @@ the additional controls below; actual deployment architecture may change them.
 | Database outage | Database-backed projects and Identity depend on PostgreSQL; service health endpoint alone is not DB readiness. | 3 × 4 = 12 | Monitor dependencies, alert, restore and test recovery; do not imply local mode is a synchronized failover. |
 | API outage | Deployment, monitoring and failover are not established in repository. | 3 × 3 = 9 | Health monitoring, alerting, staged deployments, rollback and measured recovery. |
 | Corrupt migration | SQL migrations are manually applied; rollback files are incomplete and earlier APIs lack authorization. | 3 × 5 = 15 | Back up first, rehearse on a copy, verify migration ledger/checksums and restore rather than guessing a down migration. |
-| Failed deployment | Azure workflow is a placeholder; rollback path is unproven. | 3 × 4 = 12 | Versioned artifacts, staged rollout, schema compatibility test, secured rollback and restore rehearsal. |
+| Failed deployment | Deployment workflow is a placeholder; rollback path is unproven. | 3 × 4 = 12 | Versioned artifacts, staged rollout, schema compatibility test, secured rollback and restore rehearsal. |
 
 ## Backup and recovery plan
 
@@ -236,7 +253,7 @@ only a budget, not measured evidence.
   API requests and must not be treated as a substitute for authorization.
   Trust forwarded client IP/headers only from known proxies; verify the current
   application's rate limiter behavior behind the chosen proxy.
-- Choose Azure Key Vault, AWS Secrets Manager, or HashiCorp Vault according to
+- Choose AWS Secrets Manager, HashiCorp Vault, or another approved managed secret store according to
   hosting; use workload identity, least privilege, audit, rotation and a
   tested recovery path. No checked-in credentials or plaintext secret files.
   Where application configuration requires environment injection, restrict

@@ -57,6 +57,7 @@ export const CONVERSION_TASK_CATEGORIES = Object.freeze([
   { id: "vehicle-acquisition", label: "Vehicle Acquisition" },
   { id: "documentation-collection", label: "Documentation Collection" },
   { id: "measurements", label: "Measurements" },
+  { id: "donor-survey", label: "Donor Survey" },
   { id: "powertrain-selection", label: "Powertrain Selection" },
   { id: "battery-selection", label: "Battery Selection" },
   { id: "engineering-review", label: "Engineering Review" },
@@ -70,15 +71,66 @@ export const BOM_CLASSIFICATIONS = Object.freeze([
   "Missing",
 ]);
 
+export const BOM_LINE_STATUSES = Object.freeze([
+  "Selected",
+  "Estimated",
+  "Pending",
+  "Missing",
+]);
+
+export const BOM_SOURCING_STATUSES = Object.freeze([
+  "Not Started",
+  "Quoted",
+  "Ordered",
+  "Received",
+  "Rejected",
+]);
+
+export const BOM_PRIORITY_STATUSES = Object.freeze([
+  "Critical",
+  "High",
+  "Medium",
+  "Low",
+]);
+
 const DEFAULT_TASK_PRIORITIES = Object.freeze({
   "vehicle-acquisition": "Critical",
   "documentation-collection": "Critical",
   measurements: "High",
+  "donor-survey": "Critical",
   "powertrain-selection": "High",
   "battery-selection": "High",
   "engineering-review": "Critical",
   "build-preparation": "High",
 });
+
+export const DONOR_SURVEY_TASKS = Object.freeze([
+  Object.freeze({
+    id: "task-donor-vin-build",
+    title: "Identify target VIN and build configuration",
+    priority: "Critical",
+  }),
+  Object.freeze({
+    id: "task-donor-certification-label",
+    title: "Record donor certification label",
+    priority: "Critical",
+  }),
+  Object.freeze({
+    id: "task-donor-scale-measurements",
+    title: "Record total, front, and rear scale readings",
+    priority: "Critical",
+  }),
+  Object.freeze({
+    id: "task-donor-packaging-survey",
+    title: "Survey packaging datums, boundaries, and mounting interfaces",
+    priority: "High",
+  }),
+  Object.freeze({
+    id: "task-donor-condition-log",
+    title: "Document donor condition and configuration",
+    priority: "High",
+  }),
+]);
 
 const makeTaskId = () => `task-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
 
@@ -101,9 +153,16 @@ export const createConversionTask = (categoryId = "build-preparation", overrides
   };
 };
 
-export const createDefaultConversionTasks = () => CONVERSION_TASK_CATEGORIES.map(({ id, label }) => (
-  createConversionTask(id, { id: `task-${id}`, title: label })
-));
+export const createDefaultConversionTasks = () => [
+  ...CONVERSION_TASK_CATEGORIES.map(({ id, label }) => (
+    createConversionTask(id, { id: `task-${id}`, title: label })
+  )),
+  ...DONOR_SURVEY_TASKS.map((task) => createConversionTask("donor-survey", {
+    id: task.id,
+    title: task.title,
+    priority: task.priority,
+  })),
+];
 
 export const normalizeConversionTasks = (tasks = []) => {
   if (Array.isArray(tasks)) {
@@ -206,6 +265,130 @@ export const createProjectBom = ({ vehicle, battery, motor }) => [
     classification: "Estimated",
   },
 ];
+
+export const createBomLineItem = (overrides = {}) => {
+  const item = {
+    id: `bom-line-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`,
+    category: "Other",
+    description: "",
+    partNumber: "",
+    supplier: "",
+    quantity: 1,
+    unit: "ea",
+    lineStatus: "Pending",
+    sourcingStatus: "Not Started",
+    priority: "Medium",
+    unitCost: null,
+    currency: "USD",
+    evidenceId: "",
+    linkedTaskId: "",
+    notes: "",
+    required: true,
+    ...overrides,
+  };
+  return normalizeBomLineItem(item);
+};
+
+export const normalizeBomLineItem = (item) => {
+  if (!item || typeof item !== "object") throw new TypeError("BOM line item must be an object.");
+  const quantity = Number(item.quantity);
+  const unitCost = item.unitCost == null || item.unitCost === "" ? null : Number(item.unitCost);
+  return {
+    id: typeof item.id === "string" && item.id ? item.id : `bom-line-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    category: typeof item.category === "string" && item.category ? item.category : "Other",
+    description: typeof item.description === "string" ? item.description : "",
+    partNumber: typeof item.partNumber === "string" ? item.partNumber : "",
+    supplier: typeof item.supplier === "string" ? item.supplier : "",
+    quantity: Number.isFinite(quantity) && quantity >= 0 ? quantity : 1,
+    unit: typeof item.unit === "string" && item.unit ? item.unit : "ea",
+    lineStatus: BOM_LINE_STATUSES.includes(item.lineStatus) ? item.lineStatus : "Pending",
+    sourcingStatus: BOM_SOURCING_STATUSES.includes(item.sourcingStatus) ? item.sourcingStatus : "Not Started",
+    priority: BOM_PRIORITY_STATUSES.includes(item.priority) ? item.priority : "Medium",
+    unitCost: unitCost != null && Number.isFinite(unitCost) && unitCost >= 0 ? unitCost : null,
+    currency: typeof item.currency === "string" && item.currency ? item.currency : "USD",
+    evidenceId: typeof item.evidenceId === "string" ? item.evidenceId : "",
+    linkedTaskId: typeof item.linkedTaskId === "string" ? item.linkedTaskId : "",
+    notes: typeof item.notes === "string" ? item.notes : "",
+    required: item.required !== false,
+  };
+};
+
+export const normalizeProjectBomLines = (items = []) => {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => normalizeBomLineItem(item));
+};
+
+export const createDefaultProjectBomLines = ({ vehicle, battery, motor }) => {
+  const lines = [];
+  if (vehicle) lines.push(createBomLineItem({
+    category: "Vehicle",
+    description: `${vehicle.year ? `${vehicle.year} ` : ""}${vehicle.make || ""} ${vehicle.model || "Vehicle"}`.trim(),
+    quantity: 1,
+    lineStatus: "Selected",
+    priority: "Critical",
+    required: true,
+  }));
+  if (battery) lines.push(createBomLineItem({
+    category: "Battery",
+    description: battery.name || "Battery pack",
+    quantity: 1,
+    lineStatus: "Selected",
+    sourcingStatus: "Not Started",
+    priority: "Critical",
+    unitCost: battery.costs?.completePackPrice ?? battery.cost ?? null,
+  }));
+  if (motor) lines.push(createBomLineItem({
+    category: "Motor",
+    description: motor.name || "Motor",
+    quantity: 1,
+    lineStatus: "Selected",
+    sourcingStatus: "Not Started",
+    priority: "Critical",
+    unitCost: motor.cost ?? null,
+  }));
+  return [
+    ...lines,
+    createBomLineItem({ category: "Inverter", description: "Exact inverter not recorded", lineStatus: "Pending", priority: "Critical" }),
+    createBomLineItem({ category: "HV Components", description: "BMS, contactors, HV cabling, DC/DC converter", lineStatus: "Estimated", priority: "High" }),
+    createBomLineItem({ category: "Charging Components", description: "Onboard charger and charging inlet", lineStatus: "Estimated", priority: "High" }),
+    createBomLineItem({ category: "Cooling Components", description: "Battery and powertrain cooling package", lineStatus: "Estimated", priority: "High" }),
+    createBomLineItem({ category: "Safety Components", description: "Fusing, service disconnect, isolation protection", lineStatus: "Estimated", priority: "Critical" }),
+  ];
+};
+
+export const updateProjectBomLine = (items, itemId, updates) => normalizeProjectBomLines(
+  normalizeProjectBomLines(items).map((item) => item.id === itemId
+    ? normalizeBomLineItem({ ...item, ...updates })
+    : item),
+);
+
+export const addProjectBomLine = (items, overrides = {}) => normalizeProjectBomLines([
+  ...normalizeProjectBomLines(items),
+  createBomLineItem(overrides),
+]);
+
+export const removeProjectBomLine = (items, itemId) => normalizeProjectBomLines(
+  normalizeProjectBomLines(items).filter((item) => item.id !== itemId),
+);
+
+export const getProjectBomSummary = (items) => {
+  const normalized = normalizeProjectBomLines(items);
+  const counts = Object.fromEntries(BOM_LINE_STATUSES.map((status) => [
+    status,
+    normalized.filter((item) => item.lineStatus === status).length,
+  ]));
+  const estimatedCost = normalized.reduce((total, item) => {
+    if (item.unitCost == null) return total;
+    return total + item.unitCost * item.quantity;
+  }, 0);
+  return {
+    totalLines: normalized.length,
+    ...counts,
+    estimatedCost,
+    missingRequired: normalized.filter((item) => item.required
+      && ["Pending", "Missing"].includes(item.lineStatus)).length,
+  };
+};
 
 export const normalizeProjectBom = (bom, defaults = createProjectBom({})) => {
   if (!Array.isArray(bom)) return structuredClone(defaults);
@@ -549,7 +732,8 @@ export const getProjectBlockers = ({
   const documentedRequirements = traceability?.requirements ?? [];
   for (const requirement of documentedRequirements) {
     if (!UNAVAILABLE_EVIDENCE.has(requirement.status)) continue;
-    const priority = CRITICAL_REQUIREMENT_IDS.has(requirement.requirementId) ? "Critical" : "High";
+    const priority = requirement.impact
+      || (CRITICAL_REQUIREMENT_IDS.has(requirement.requirementId) ? "Critical" : "High");
     blockers.push(makeBlocker(
       `traceability:${requirement.requirementId}`,
       readiness?.nextStage || readiness?.currentStage,

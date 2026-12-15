@@ -1,11 +1,146 @@
+import { createSpecificationProvenance } from "./componentProvenance.js";
+
 const unknownProvenance = () => ({
-  status: "unknown",
-  notes: null,
+  ...createSpecificationProvenance(),
 });
 
 const legacyPriceProvenance = () => ({
-  status: "legacy-unverified",
-  notes: "Existing C-EVOS catalog price retained; source and pricing scope were not recorded.",
+  ...createSpecificationProvenance({
+    status: "legacy-unverified",
+    notes: "Existing C-EVOS catalog price retained; source and pricing scope were not recorded.",
+    sourceType: "Legacy C-EVOS catalog",
+  }),
+});
+
+const estimateNote = "User-provided online estimate transcribed from a spreadsheet image on 2026-12-02; exact pack SKU and source URL were not supplied; not independently verified.";
+
+const withOnlineEstimates = (item, estimate) => {
+  if (!estimate) return item;
+  const estimatedProvenance = () => createSpecificationProvenance({
+    status: "estimated",
+    notes: estimateNote,
+    sourceType: "User-provided spreadsheet estimate",
+  });
+  return {
+    ...item,
+    entryStatus: "estimated",
+    sourceUrl: item.sourceUrl ?? null,
+    sourceType: item.sourceType ?? "User-provided spreadsheet estimate",
+    verificationStatus: item.verificationStatus ?? "Unreviewed",
+    lastReviewedDate: item.lastReviewedDate ?? null,
+    chemistry: estimate.chemistry ?? null,
+    usableCapacityKWh: estimate.usableCapacityKWh,
+    weightLb: estimate.weightLb,
+    packSpecificEnergyWhKg: estimate.packSpecificEnergyWhKg,
+    volumetricEnergyDensityWhL: estimate.volumetricEnergyDensityWhL ?? null,
+    dimensions: { ...estimate.dimensions },
+    voltageV: estimate.voltageV,
+    maxDischargePowerKw: estimate.maxDischargePowerKw,
+    charging: { ...item.charging, ...estimate.charging },
+    costs: { ...item.costs, cellPrice: estimate.cellPrice },
+    warranty: { ...item.warranty, ...estimate.warranty },
+    specificationProvenance: {
+      ...item.specificationProvenance,
+      chemistry: estimate.chemistry
+        ? estimatedProvenance()
+        : createSpecificationProvenance({ status: "unknown", notes: "Chemistry was not specified in the source record." }),
+      grossCapacityKWh: estimatedProvenance(),
+      usableCapacityKWh: estimatedProvenance(),
+      packSpecificEnergyWhKg: estimatedProvenance(),
+      volumetricEnergyDensityWhL: unknownProvenance(),
+      packWeightLb: estimatedProvenance(),
+      lengthMm: estimatedProvenance(),
+      widthMm: estimatedProvenance(),
+      heightMm: estimatedProvenance(),
+      voltageV: estimatedProvenance(),
+      maxDischargePowerKw: estimatedProvenance(),
+      acPowerKw: estimatedProvenance(),
+      dcPowerKw: estimatedProvenance(),
+      maxChargeRateC: estimatedProvenance(),
+      cellPrice: estimatedProvenance(),
+      warrantyYears: estimatedProvenance(),
+      warrantyMiles: estimatedProvenance(),
+      supplierName: unknownProvenance(),
+      supplierUrl: unknownProvenance(),
+      bmsRequirements: unknownProvenance(),
+      thermalRequirements: unknownProvenance(),
+    },
+  };
+};
+
+const ONLINE_BATTERY_ESTIMATES = Object.freeze({
+  "workhorse-50kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 48,
+    voltageV: 350,
+    maxDischargePowerKw: 200,
+    charging: { acPowerKw: 11, dcPowerKw: 120, maxChargeRateC: 2.5 },
+    cellPrice: 5000,
+    warranty: { years: 8, miles: 100000 },
+    packSpecificEnergyWhKg: 170,
+    weightLb: 700,
+    dimensions: { lengthMm: 1600, widthMm: 1200, heightMm: 120 },
+  },
+  "workhorse-60kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 57,
+    voltageV: 360,
+    maxDischargePowerKw: 240,
+    charging: { acPowerKw: 11, dcPowerKw: 150, maxChargeRateC: 2.5 },
+    cellPrice: 6000,
+    warranty: { years: 8, miles: 100000 },
+    packSpecificEnergyWhKg: 175,
+    weightLb: 850,
+    dimensions: { lengthMm: 1750, widthMm: 1300, heightMm: 125 },
+  },
+  "75kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 72,
+    voltageV: 370,
+    maxDischargePowerKw: 300,
+    charging: { acPowerKw: 11.5, dcPowerKw: 200, maxChargeRateC: 3 },
+    cellPrice: 7500,
+    warranty: { years: 8, miles: 100000 },
+    packSpecificEnergyWhKg: 180,
+    weightLb: 1050,
+    dimensions: { lengthMm: 2000, widthMm: 1450, heightMm: 130 },
+  },
+  "workhorse-80kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 76,
+    voltageV: 370,
+    maxDischargePowerKw: 325,
+    charging: { acPowerKw: 11.5, dcPowerKw: 220, maxChargeRateC: 3 },
+    cellPrice: 8000,
+    warranty: { years: 8, miles: 100000 },
+    packSpecificEnergyWhKg: 185,
+    weightLb: 1125,
+    dimensions: { lengthMm: 2100, widthMm: 1500, heightMm: 130 },
+  },
+  "95kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 90,
+    voltageV: 370,
+    maxDischargePowerKw: 380,
+    charging: { acPowerKw: 11.5, dcPowerKw: 250, maxChargeRateC: 3.5 },
+    cellPrice: 9000,
+    warranty: { years: 9, miles: 100000 },
+    packSpecificEnergyWhKg: 190,
+    weightLb: 1300,
+    dimensions: { lengthMm: 2300, widthMm: 1500, heightMm: 130 },
+  },
+  "120kwh": {
+    chemistry: "NMC",
+    usableCapacityKWh: 114,
+    voltageV: 400,
+    maxDischargePowerKw: 500,
+    charging: { acPowerKw: 19.2, dcPowerKw: 350, maxChargeRateC: 3.5 },
+    cellPrice: 12500,
+    warranty: { years: 10, miles: 150000 },
+    packSpecificEnergyWhKg: 195,
+    weightLb: 1650,
+    dimensions: { lengthMm: 2600, widthMm: 1600, heightMm: 140 },
+  },
 });
 
 const battery = ({
@@ -26,11 +161,16 @@ const battery = ({
   intendedVehicleSegment,
   packageDescription,
   entryStatus: "user-provided",
+  sourceUrl: null,
+  sourceType: "Legacy C-EVOS catalog; exact component source not recorded",
+  verificationStatus: "Unreviewed",
+  lastReviewedDate: null,
   weightLb: null,
   weightSourceUrl: null,
   chemistry: chemistry ?? null,
   usableCapacityKWh: null,
   packSpecificEnergyWhKg: null,
+  volumetricEnergyDensityWhL: null,
   dimensions: {
     lengthMm: null,
     widthMm: null,
@@ -56,6 +196,13 @@ const battery = ({
   supplier: {
     name: null,
     url: null,
+  },
+  exactIdentity: {
+    manufacturer: null,
+    modelSku: null,
+    datasheetTitle: null,
+    documentRevision: null,
+    documentUrl: null,
   },
   warranty: {
     years: null,
@@ -83,6 +230,7 @@ const battery = ({
     },
     usableCapacityKWh: unknownProvenance(),
     packSpecificEnergyWhKg: unknownProvenance(),
+    volumetricEnergyDensityWhL: unknownProvenance(),
     packWeightLb: unknownProvenance(),
     lengthMm: unknownProvenance(),
     widthMm: unknownProvenance(),
@@ -95,6 +243,13 @@ const battery = ({
     cellPrice: unknownProvenance(),
     completePackPrice: cost === null ? unknownProvenance() : legacyPriceProvenance(),
     installedConversionSystemPrice: unknownProvenance(),
+    warranty: unknownProvenance(),
+    warrantyYears: unknownProvenance(),
+    warrantyMiles: unknownProvenance(),
+    supplierName: unknownProvenance(),
+    supplierUrl: unknownProvenance(),
+    bmsRequirements: unknownProvenance(),
+    thermalRequirements: unknownProvenance(),
   },
 });
 
@@ -147,6 +302,6 @@ const batteries = [
     intendedVehicleSegment: "Selected larger sedans and crossovers",
     packageDescription: "Extended-range consumer conversion reference configuration.",
   }),
-];
+].map((item) => withOnlineEstimates(item, ONLINE_BATTERY_ESTIMATES[item.id]));
 
 export default batteries;

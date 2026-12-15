@@ -45,6 +45,8 @@ export default function EngineeringAdvisor({
         ["motorEvidenceReference", "Motor datasheet / drawing reference", "Record supplier document title, revision, page, or URL."],
         ["inverterPartNumber", "Exact inverter supplier part number", "Keep inverter identity separate from the motor."],
         ["inverterEvidenceReference", "Inverter datasheet / drawing reference", "Record supplier document title, revision, page, or URL."],
+        ["inverterDatasheetUrl", "Inverter datasheet URL", "Record the controlled supplier document URL; it remains unverified."],
+        ["inverterDocumentRevision", "Inverter document revision", "Record the supplier document revision or issue date."],
       ],
     },
   ];

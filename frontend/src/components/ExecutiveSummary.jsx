@@ -4,14 +4,17 @@ const MISCELLANEOUS_COMPONENTS_COST = 2500;
 
 const formatCurrency = (value) => `$${Math.round(value).toLocaleString()}`;
 
-export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, selectedBattery, selectedMotor }) {
+export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, estimatedCost, conversionCostEstimate, selectedBattery, selectedMotor }) {
   if (!vehicle) return null;
 
   const hasComponentPrices = selectedBattery?.cost !== null && selectedBattery?.cost !== undefined
     && selectedMotor?.cost !== null && selectedMotor?.cost !== undefined;
-  const totalCost = hasComponentPrices
+  const legacyTotalCost = hasComponentPrices
     ? Number(selectedBattery.cost) + Number(selectedMotor.cost) + LABOR_COST + ENGINEERING_REVIEW_COST + MISCELLANEOUS_COMPONENTS_COST
     : null;
+  const totalCost = Number.isFinite(conversionCostEstimate?.scenarios?.expected?.total)
+    ? conversionCostEstimate.scenarios.expected.total
+    : Number.isFinite(estimatedCost) ? estimatedCost : legacyTotalCost;
   const review = assessment || {
     label: "Incomplete configuration",
     findings: ["Select a vehicle, battery, and motor to run preliminary screening."],
@@ -53,7 +56,7 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
         <article className="executive-summary-card">
           <h3>Total Cost</h3>
           <strong className="executive-metric">{totalCost === null ? "Not available" : formatCurrency(totalCost)}</strong>
-          <p>{totalCost === null ? "A selected component price is missing." : "Includes labor, engineering review, and components."}</p>
+          <p>{totalCost === null ? "A selected component price is missing." : "Expected planning scenario; includes components and labor assumptions."}</p>
         </article>
         <article className="executive-summary-card">
           <h3>Estimated Range</h3>

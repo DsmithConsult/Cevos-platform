@@ -30,7 +30,7 @@ test("QX60 catalog values include provenance, source type, and surface the curb-
 test("battery capacity and price show unverified catalog values without changing checklist status", () => {
   const capacity = getEngineeringCompletionSuggestedEvidence("battery-capacity", context);
   assert.deepEqual(values(capacity, "catalog"), ["95 kWh nominal"]);
-  assert.equal(capacity.catalog[0].status, "legacy-unverified");
+  assert.equal(capacity.catalog[0].status, "estimated");
   assert.equal(capacity.verified.length, 0);
 
   const costEvidence = getEngineeringCompletionSuggestedEvidence("component-costs", context);

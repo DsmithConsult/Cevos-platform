@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: cevos
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cevos-local-demo}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - cevos-postgres:/var/lib/postgresql/data
+      - ./backend/Cevos.Api/Migrations/001_CreateCevosProjects.sql:/docker-entrypoint-initdb.d/001_CreateCevosProjects.sql:ro
+      - ./backend/Cevos.Api/Migrations/003_AddDurableProjectPersistence.sql:/docker-entrypoint-initdb.d/003_AddDurableProjectPersistence.sql:ro
+      - ./backend/Cevos.Api/Migrations/004_AddIdentityAndProjectSecurity.sql:/docker-entrypoint-initdb.d/004_AddIdentityAndProjectSecurity.sql:ro
+      - ./backend/Cevos.Api/Migrations/005_AddAuditHistory.sql:/docker-entrypoint-initdb.d/005_AddAuditHistory.sql:ro
+      - ./backend/Cevos.Api/Migrations/006_AddMfa.sql:/docker-entrypoint-initdb.d/006_AddMfa.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cevos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Cevos.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=cevos;Username=postgres;Password=${POSTGRES_PASSWORD:-cevos-local-demo}
+      Jwt__SigningKey: cevos-local-demo-signing-key-change-for-production
+      Jwt__Issuer: cevos-local-demo
+      Jwt__Audience: cevos-local-demo
+      Mfa__EncryptionKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "5000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  cevos-postgres:

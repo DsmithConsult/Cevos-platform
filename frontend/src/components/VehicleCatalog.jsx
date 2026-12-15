@@ -5,10 +5,6 @@ export default function VehicleCatalog({ filteredVehicles, catalogSource, search
     <>
       <section aria-labelledby="qx60-reference-heading">
         <h2 id="qx60-reference-heading">2017 Infiniti QX60 Reference Build</h2>
-        <p>
-          Explore the workflow with legacy, unverified vehicle and component data.
-          This reference build is not an approved conversion or a verified vehicle.
-        </p>
         <button onClick={onLoadDemo}>Load QX60 Demo Build</button>
       </section>
       <VehicleImporter onImport={setImportedVehicles} />

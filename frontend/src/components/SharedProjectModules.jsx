@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  buildCadPreparationExport,
   buildSharedProjectConfiguration,
   getSharedModuleConfiguration,
   loadProjectRevision,
   SHARED_PROJECT_MODULES,
+  validateCadPreparationExport,
 } from "../services/projectConfiguration";
+import CadPreparationWorkspace from "./CadPreparationWorkspace";
 
 const formatRevision = (project) => `Revision ${project.revision || 1}`;
 
-export default function SharedProjectModules({ project }) {
+export default function SharedProjectModules({ project, onNavigate }) {
   const [moduleId, setModuleId] = useState("cad-workspace");
   const [revision, setRevision] = useState(project?.revision || 1);
   useEffect(() => {
@@ -37,14 +40,21 @@ export default function SharedProjectModules({ project }) {
     ? getSharedModuleConfiguration(selectedProject, moduleId)
     : null;
 
+  const cadExportValidation = moduleId === "cad-workspace"
+    ? validateCadPreparationExport(moduleConfiguration)
+    : null;
+
   const downloadConfiguration = () => {
-    const blob = new Blob([JSON.stringify(selectedProject.sharedConfiguration, null, 2)], {
+    const payload = moduleId === "cad-workspace"
+      ? buildCadPreparationExport(moduleConfiguration)
+      : selectedProject.sharedConfiguration;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${selectedProject.projectUid}-r${selectedProject.revision}-configuration.json`;
+    link.download = `${selectedProject.projectUid}-r${selectedProject.revision}-${moduleId === "cad-workspace" ? "cad-preparation" : "configuration"}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -66,8 +76,7 @@ export default function SharedProjectModules({ project }) {
         {" "}{formatRevision(selectedProject)} · revision ID <code>{selectedProject.revisionId || "Legacy revision"}</code>
       </p>
       <p>
-        Module consumers read the same saved revision. CAD and Performance Simulator surfaces are not yet
-        implemented; their shared configuration contracts below are ready for those modules.
+        Module configuration views read the same saved project revision.
       </p>
       <label>
         Project revision
@@ -105,9 +114,26 @@ export default function SharedProjectModules({ project }) {
       {(moduleId === "cad-workspace" || moduleId === "performance-simulator") && (
         <p>
           {moduleId === "cad-workspace"
-            ? "CAD inputs: vehicle exterior dimensions, measured pack envelope, battery dimensions and mass, and component references."
+            ? "CAD preparation only. Vehicle reference dimensions are not donor-specific. Donor geometry is unavailable and fitment has not been assessed."
             : "Simulator inputs: vehicle and powertrain references, range assumptions, and saved range calculations."}
         </p>
+      )}
+      {moduleId === "cad-workspace" && (
+        <CadPreparationWorkspace
+          configuration={moduleConfiguration}
+          onReviewEvidence={(requirementId) => onNavigate?.("evidence", requirementId)}
+        />
+      )}
+      {cadExportValidation && (
+        <section className="cad-export-notice" aria-label="CAD export readiness">
+          <strong>Planning handoff: Fitment not performed</strong>
+          <p>
+            Export is allowed only as a preparation package. It does not establish donor fitment or approval.
+            {cadExportValidation.missingData.length > 0
+              ? ` ${cadExportValidation.missingData.length} missing data item${cadExportValidation.missingData.length === 1 ? "" : "s"} remain.`
+              : " No listed donor or packaging gaps remain."}
+          </p>
+        </section>
       )}
       <details>
         <summary>View {module.label} shared configuration payload</summary>
@@ -115,7 +141,9 @@ export default function SharedProjectModules({ project }) {
           {JSON.stringify(moduleConfiguration, null, 2)}
         </pre>
       </details>
-      <button type="button" onClick={downloadConfiguration}>Export shared configuration JSON</button>
+      <button type="button" onClick={downloadConfiguration}>
+        {moduleId === "cad-workspace" ? "Export CAD preparation JSON" : "Export shared configuration JSON"}
+      </button>
     </section>
   );
 }

@@ -81,6 +81,13 @@ public static class ProjectEndpoints
             {
                 return Results.ValidationProblem(validationErrors);
             }
+            if (request.ExpectedRevision is null)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    [nameof(request.ExpectedRevision)] = ["ExpectedRevision is required for project updates."]
+                });
+            }
 
             try
             {

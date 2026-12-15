@@ -108,9 +108,13 @@ public sealed class PostgreSqlProjectRepository(IConfiguration configuration) : 
         }
         if (project.Actor is { IsAdministrator: false } actor && existing.OwnerUserId != actor.UserId)
             throw new ProjectAccessDeniedException();
-        if (project.ExpectedRevision is int expected && expected != existing.Revision)
+        if (project.ExpectedRevision is not int expectedRevision)
         {
-            throw new ProjectRevisionConflictException(expected, existing.Revision);
+            throw new ProjectRevisionConflictException(0, existing.Revision);
+        }
+        if (expectedRevision != existing.Revision)
+        {
+            throw new ProjectRevisionConflictException(expectedRevision, existing.Revision);
         }
 
         var now = DateTimeOffset.UtcNow;

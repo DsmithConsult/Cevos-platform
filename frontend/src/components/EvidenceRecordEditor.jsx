@@ -5,25 +5,29 @@ import {
   VERIFICATION_STATUSES,
 } from "../services/engineeringTraceability";
 
-const createInitialForm = (record, requirements) => ({
-  requirementId: record?.requirementId ?? requirements[0]?.requirementId ?? "",
+const createInitialForm = (record, requirements, initialRequirementId) => ({
+  requirementId: record?.requirementId ?? initialRequirementId ?? requirements[0]?.requirementId ?? "",
   sourceClassification: record?.source.classification ?? "",
   confidenceLevel: record?.confidenceLevel == null ? "" : String(record.confidenceLevel),
   verificationStatus: record?.verificationStatus ?? "Unverified",
   title: record?.source.title ?? "",
   issuer: record?.source.issuer ?? "",
   documentNumber: record?.source.documentNumber ?? "",
+  revision: record?.source.revision ?? "",
   locator: record?.source.locator ?? "",
+  pageOrSection: record?.source.pageOrSection ?? "",
+  observedAt: record?.source.observedAt ?? "",
   notes: record?.notes ?? "",
 });
 
 export default function EvidenceRecordEditor({
   requirements,
   record = null,
+  initialRequirementId = null,
   onSave,
   onCancel,
 }) {
-  const [form, setForm] = useState(() => createInitialForm(record, requirements));
+  const [form, setForm] = useState(() => createInitialForm(record, requirements, initialRequirementId));
   const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   const submit = (event) => {
@@ -39,7 +43,10 @@ export default function EvidenceRecordEditor({
         title: form.title || null,
         issuer: form.issuer || null,
         documentNumber: form.documentNumber || null,
+        revision: form.revision || null,
         locator: form.locator || null,
+        pageOrSection: form.pageOrSection || null,
+        observedAt: form.observedAt || null,
       },
       confidenceLevel: form.confidenceLevel === "" ? null : Number(form.confidenceLevel),
       verificationStatus: form.verificationStatus,
@@ -129,6 +136,14 @@ export default function EvidenceRecordEditor({
         />
       </label>
       <label>
+        Document Revision
+        <input
+          aria-label="Document Revision"
+          value={form.revision}
+          onChange={(event) => update("revision", event.target.value)}
+        />
+      </label>
+      <label>
         Locator
         <input
           aria-label="Evidence Locator"
@@ -137,6 +152,23 @@ export default function EvidenceRecordEditor({
           onChange={(event) => update("locator", event.target.value)}
         />
         <span>Reference only. C-EVOS does not upload or store the referenced document.</span>
+      </label>
+      <label>
+        Page or Section
+        <input
+          aria-label="Page or Section"
+          value={form.pageOrSection}
+          onChange={(event) => update("pageOrSection", event.target.value)}
+        />
+      </label>
+      <label>
+        Observed At
+        <input
+          aria-label="Observed At"
+          type="date"
+          value={form.observedAt}
+          onChange={(event) => update("observedAt", event.target.value)}
+        />
       </label>
       <label>
         Notes

@@ -7,12 +7,13 @@ import VehiclePackagingDiagram from "./components/VehiclePackagingDiagram";
 import EngineeringAdvisor from "./components/EngineeringAdvisor";
 import EngineeringCompletion from "./components/EngineeringCompletion";
 import EngineeringTraceabilitySummary from "./components/EngineeringTraceabilitySummary";
-import ConversionCandidateRankings from "./components/ConversionCandidateRankings";
-import FleetDashboard from "./components/FleetDashboard";
 import ExecutiveSummary from "./components/ExecutiveSummary";
 import BuildConfigurator from "./components/BuildConfigurator";
 import ProjectManagementPanel from "./components/ProjectManagementPanel";
 import ProjectSignIn from "./components/ProjectSignIn";
+import TaskExecutionWorkspace from "./components/TaskExecutionWorkspace";
+import BomWorkspace from "./components/BomWorkspace";
+import SupplierQuoteWorkspace from "./components/SupplierQuoteWorkspace";
 import { setAccessToken } from "./services/api";
 import useVehicleCatalog from "./hooks/useVehicleCatalog";
 import useBuildConfiguration from "./hooks/useBuildConfiguration";
@@ -21,10 +22,16 @@ import { loadProjectRevision } from "./services/projectConfiguration";
 import "./styles.css";
 
 const SharedProjectModules = React.lazy(() => import("./components/SharedProjectModules"));
+const FleetDashboard = React.lazy(() => import("./components/FleetDashboard"));
+const ConversionCandidateRankings = React.lazy(() => import("./components/ConversionCandidateRankings"));
 const WORKFLOW_STAGES = [
   { id: "vehicle", label: "Vehicle Selection" },
   { id: "selection", label: "Battery & Motor Selection" },
   { id: "compatibility", label: "Compatibility Review" },
+  { id: "evidence", label: "Evidence & Verification" },
+  { id: "tasks", label: "Task Execution" },
+  { id: "bom", label: "Line-Item BOM" },
+  { id: "procurement", label: "Suppliers & Quotes" },
   { id: "analysis", label: "Cost & Range Analysis" },
   { id: "report", label: "Report Generation" },
 ];
@@ -33,6 +40,9 @@ export default function App() {
   const [activeStage, setActiveStage] = useState("vehicle");
   const [session, setSession] = useState(null);
   const [expiredOwner, setExpiredOwner] = useState(null);
+  const [showFleetOverview, setShowFleetOverview] = useState(false);
+  const [showSavedProjects, setShowSavedProjects] = useState(false);
+  const [evidenceRequirementId, setEvidenceRequirementId] = useState(null);
   const catalog = useVehicleCatalog();
   const projectManagement = useProjectManagement(session);
   const build = useBuildConfiguration({
@@ -79,20 +89,135 @@ export default function App() {
     build.loadBuild(loadProjectRevision(project, revision));
     setActiveStage("selection");
   };
+  const navigateToStage = (destination, requirementId = null) => {
+    const nextDestination = typeof destination === "object" ? destination.destination : destination;
+    const nextRequirementId = typeof destination === "object" ? destination.requirementId : requirementId;
+    setEvidenceRequirementId(nextDestination === "evidence" ? nextRequirementId : null);
+    setActiveStage(nextDestination);
+  };
+  const activeProject = projectManagement.projects.find((project) => (
+    build.projectRevision.projectUid
+      ? project.projectUid === build.projectRevision.projectUid
+      : build.editingProjectId != null && String(project.id) === String(build.editingProjectId)
+  ));
 
   return (
     <div className="container">
-      <h1>CEVOS Build Designer</h1>
-      <p>Explore conversion planning with the 2017 Infiniti QX60 reference build or choose another vehicle.</p>
-      <details>
-        <summary>Fleet overview and vehicle rankings</summary>
-        <FleetDashboard vehicles={catalog.allVehicles} />
-        <ConversionCandidateRankings vehicles={catalog.allVehicles} />
-      </details>
-      {build.selectedVehicle && (
-        <CurrentBuildCard build={build.currentBuild} compatibilityStatus={build.compatibility} />
+      <header className="app-header">
+        <div className="app-header-brand">
+          <h1>CEVOS</h1>
+          <span>Build Designer</span>
+        </div>
+        <div className="app-header-actions">
+          <button
+            type="button"
+            aria-expanded={showFleetOverview}
+            aria-controls="fleet-overview-drawer"
+            onClick={() => setShowFleetOverview((visible) => !visible)}
+          >
+            Fleet Overview
+          </button>
+          <button
+            type="button"
+            aria-expanded={showSavedProjects}
+            aria-controls="saved-projects-drawer"
+            onClick={() => setShowSavedProjects((visible) => !visible)}
+          >
+            Saved projects and shared project data
+          </button>
+        </div>
+      </header>
+      <p className="app-header-intro">Explore conversion planning with the 2017 Infiniti QX60 reference build or choose another vehicle.</p>
+      {build.isDemoBuild && (
+        <p className="sample-demo-banner" role="status">
+          Sample Demo Build: Hypothetical 2017 Infiniti QX60 conversion demonstrating end-to-end C-EVOS planning.
+        </p>
       )}
-      <BuildReadinessDashboard build={build} onNavigate={setActiveStage} />
+      {showFleetOverview && (
+        <section id="fleet-overview-drawer" className="app-drawer" aria-label="Fleet Overview">
+          <header>
+            <h2>Fleet Overview</h2>
+            <button type="button" onClick={() => setShowFleetOverview(false)}>Close</button>
+          </header>
+          <Suspense fallback={<p>Loading fleet overview...</p>}>
+            <FleetDashboard vehicles={catalog.allVehicles} />
+            <ConversionCandidateRankings vehicles={catalog.allVehicles} />
+          </Suspense>
+        </section>
+      )}
+      {showSavedProjects && (
+        <section id="saved-projects-drawer" className="app-drawer" aria-label="Saved projects and shared project data">
+          <header>
+            <h2>Saved Projects & Account</h2>
+            <button type="button" onClick={() => setShowSavedProjects(false)}>Close</button>
+          </header>
+          {expiredOwner && !session && (
+            <p role="alert">Your session expired. Sign in again to save your current work.</p>
+          )}
+          {projectManagement.persistenceMode === "postgres" && (
+            <ProjectSignIn
+              authenticated={Boolean(session)}
+              onSignIn={(next) => {
+                if (expiredOwner && expiredOwner !== next.userId) {
+                  if (!window.confirm("Signing in as another user will discard the previous user's unsaved build. Continue?")) return;
+                  build.resetProjectForm();
+                  build.selectVehicle(null);
+                  setActiveStage("vehicle");
+                }
+                setAccessToken(next.accessToken);
+                setSession(next);
+                setExpiredOwner(null);
+              }}
+              onSignOut={() => {
+                if (!window.confirm("Sign out? Unsaved project changes will be discarded.")) return;
+                setAccessToken(null);
+                setSession(null);
+                setExpiredOwner(null);
+                build.resetProjectForm();
+                build.selectVehicle(null);
+                setActiveStage("vehicle");
+              }}
+            />
+          )}
+          {session && projectManagement.persistenceMode === "postgres" && !projectManagement.apiReady
+            && <p role="status">{projectManagement.persistenceError || "Loading project storage..."}</p>}
+          {(projectManagement.persistenceMode !== "postgres" || (session && projectManagement.apiReady)) && (
+            <>
+              <ProjectManagementPanel
+                projects={projectManagement.projects}
+                selectedProjectId={projectManagement.selectedSavedProjectId}
+                setSelectedProjectId={projectManagement.setSelectedSavedProjectId}
+                selectedProject={projectManagement.selectedSavedProject}
+                comparison={comparison}
+                currentBuild={build.currentBuild}
+                onLoad={loadSavedBuild}
+                onEdit={loadSavedBuild}
+                onLoadRevision={loadSavedRevision}
+                onDelete={projectManagement.deleteProject}
+                onClear={projectManagement.clearProjects}
+                persistenceError={projectManagement.persistenceError}
+                persistenceMode={projectManagement.persistenceMode}
+                onImportLocal={projectManagement.importLocalProjects}
+                localImportCount={projectManagement.localImportCount}
+              />
+              <Suspense fallback={<p>Loading shared project configuration...</p>}>
+                <SharedProjectModules project={projectManagement.selectedSavedProject} onNavigate={setActiveStage} />
+              </Suspense>
+            </>
+          )}
+        </section>
+      )}
+      {build.selectedVehicle && (
+        <div className="current-build-summary">
+          <CurrentBuildCard build={build.currentBuild} compatibilityStatus={build.compatibility} isDemoBuild={build.isDemoBuild} />
+        </div>
+      )}
+      <BuildReadinessDashboard
+        build={build}
+        onNavigate={navigateToStage}
+        revisionHistory={activeProject?.revisionHistory ?? []}
+      />
+      <div className="app-layout">
       <nav aria-label="Build workflow" className="build-workflow-nav">
         {WORKFLOW_STAGES.map((stage, index) => (
           <button
@@ -155,11 +280,6 @@ export default function App() {
                     conversionCostInputs: build.conversionCostInputs,
                   }}
                 />
-                <EngineeringTraceabilitySummary
-                  vehicle={build.selectedVehicle}
-                  records={build.engineeringTraceabilityRecords}
-                  onSaveEvidence={build.saveEngineeringEvidence}
-                />
               </>}
             />
             <details>
@@ -179,6 +299,71 @@ export default function App() {
             </details>
           </>}
 
+          {build.selectedVehicle && activeStage === "tasks" && (
+            <TaskExecutionWorkspace
+              tasks={build.conversionTasks}
+              evidenceRecords={build.engineeringTraceabilityRecords}
+              bom={build.projectBom}
+              readiness={build.readinessEvaluation}
+              blockers={build.projectBlockers}
+              onUpdateTask={build.updateConversionTask}
+              onAddTask={build.addConversionTask}
+              onRemoveTask={build.removeConversionTask}
+              onNavigate={(destination) => {
+                if (destination === "evidence") setActiveStage("evidence");
+                else if (destination === "bom") setActiveStage("bom");
+                else setActiveStage("report");
+              }}
+            />
+          )}
+
+          {build.selectedVehicle && activeStage === "evidence" && (
+            <EngineeringTraceabilitySummary
+              vehicle={build.selectedVehicle}
+              records={build.engineeringTraceabilityRecords}
+              onSaveEvidence={build.saveEngineeringEvidence}
+              initialRequirementId={evidenceRequirementId}
+            />
+          )}
+
+          {build.selectedVehicle && activeStage === "bom" && (
+            <BomWorkspace
+              items={build.projectBomLines}
+              tasks={build.conversionTasks}
+              evidenceRecords={build.engineeringTraceabilityRecords}
+              onUpdateLine={build.updateProjectBomLine}
+              onAddLine={build.addProjectBomLine}
+              onRemoveLine={build.removeProjectBomLine}
+              onNavigate={(destination) => {
+                if (destination === "tasks") setActiveStage("tasks");
+                else if (destination === "evidence") setActiveStage("evidence");
+                else setActiveStage("report");
+              }}
+            />
+          )}
+
+          {build.selectedVehicle && activeStage === "procurement" && (
+            <SupplierQuoteWorkspace
+              suppliers={build.suppliers}
+              quotes={build.quotes}
+              bomLines={build.projectBomLines}
+              tasks={build.conversionTasks}
+              evidenceRecords={build.engineeringTraceabilityRecords}
+              onUpdateSupplier={build.updateSupplier}
+              onAddSupplier={build.addSupplier}
+              onRemoveSupplier={build.removeSupplier}
+              onUpdateQuote={build.updateQuote}
+              onAddQuote={build.addQuote}
+              onRemoveQuote={build.removeQuote}
+              onNavigate={(destination) => {
+                if (destination === "bom") setActiveStage("bom");
+                else if (destination === "tasks") setActiveStage("tasks");
+                else if (destination === "evidence") setActiveStage("evidence");
+                else setActiveStage("report");
+              }}
+            />
+          )}
+
           {build.selectedVehicle && activeStage === "analysis" && (
             <BuildConfigurator build={build} stage="analysis" />
           )}
@@ -189,77 +374,18 @@ export default function App() {
               stage="report"
               onExport={build.exportPDFReport}
               onSave={build.saveBuild}
-              onReset={build.resetProjectForm}
+              onReset={() => {
+                build.resetProjectForm();
+                setActiveStage("vehicle");
+              }}
             />
-            <details>
-              <summary>Executive summary preview</summary>
-              <ExecutiveSummary
-                vehicle={build.selectedVehicle}
-                assessment={build.compatibilityAssessment}
-                estimatedRange={build.estimatedRange}
-                selectedBattery={build.selectedBattery}
-                selectedMotor={build.selectedMotor}
-              />
-            </details>
           </>}
         </section>
       </main>
-
-      <details>
-        <summary>Saved projects and shared project data</summary>
-        {expiredOwner && !session && (
-          <p role="alert">Your session expired. Sign in again to save your current work.</p>
-        )}
-        {projectManagement.persistenceMode === "postgres" && (
-          <ProjectSignIn
-            authenticated={Boolean(session)}
-            onSignIn={(next) => {
-              if (expiredOwner && expiredOwner !== next.userId) {
-                if (!window.confirm("Signing in as another user will discard the previous user's unsaved build. Continue?")) return;
-                build.resetProjectForm();
-                build.selectVehicle(null);
-                setActiveStage("vehicle");
-              }
-              setAccessToken(next.accessToken);
-              setSession(next);
-              setExpiredOwner(null);
-            }}
-            onSignOut={() => {
-              if (!window.confirm("Sign out? Unsaved project changes will be discarded.")) return;
-              setAccessToken(null);
-              setSession(null);
-              setExpiredOwner(null);
-              build.resetProjectForm();
-              build.selectVehicle(null);
-              setActiveStage("vehicle");
-            }}
-          />
-        )}
-        {session && projectManagement.persistenceMode === "postgres" && !projectManagement.apiReady
-          && <p role="status">{projectManagement.persistenceError || "Loading project storage..."}</p>}
-        {(projectManagement.persistenceMode !== "postgres" || (session && projectManagement.apiReady)) && <>
-        <ProjectManagementPanel
-          projects={projectManagement.projects}
-          selectedProjectId={projectManagement.selectedSavedProjectId}
-          setSelectedProjectId={projectManagement.setSelectedSavedProjectId}
-          selectedProject={projectManagement.selectedSavedProject}
-          comparison={comparison}
-          currentBuild={build.currentBuild}
-          onLoad={loadSavedBuild}
-          onEdit={loadSavedBuild}
-          onLoadRevision={loadSavedRevision}
-          onDelete={projectManagement.deleteProject}
-          onClear={projectManagement.clearProjects}
-          persistenceError={projectManagement.persistenceError}
-          persistenceMode={projectManagement.persistenceMode}
-          onImportLocal={projectManagement.importLocalProjects}
-          localImportCount={projectManagement.localImportCount}
-        />
-        <Suspense fallback={<p>Loading shared project configuration...</p>}>
-          <SharedProjectModules project={projectManagement.selectedSavedProject} />
-        </Suspense>
-        </>}
-      </details>
+      </div>
+      <footer className="site-disclaimer">
+        Planning outputs are hypothetical and user-entered; they are not engineering approval, fitment validation, safety approval, or a production conversion package.
+      </footer>
     </div>
   );
 }

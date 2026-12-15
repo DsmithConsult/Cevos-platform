@@ -1,4 +1,4 @@
-name: Azure Deploy
+name: Deployment
 
 on:
   workflow_dispatch:
@@ -8,5 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder Azure deployment
-        run: echo "Azure deployment workflow scaffold is ready."
+      - name: Block unconfigured deployment
+        run: |
+          echo "No deployment provider or approved target is configured. Provide the target, artifact, environment, secrets, TLS edge, rollback, monitoring, and recovery controls before enabling deployment."
+          exit 1

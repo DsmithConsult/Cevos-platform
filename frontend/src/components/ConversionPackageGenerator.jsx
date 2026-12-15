@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DONOR_SURVEY_TASKS } from "../services/conversionPackagePlanning";
 import {
   analyzeEvidenceGaps,
   getRequirementTemplate,
@@ -17,7 +18,7 @@ import {
   normalizeConversionTasks,
   QX60_CRITICAL_CONFLICTS,
 } from "../services/conversionPackagePlanning.js";
-import ProjectStatusCard from "./ProjectStatusCard";
+import ProjectOverview from "./ProjectOverview";
 
 const packageProfiles = {
   compact: { label: "Compact / efficient vehicle template", battery: "Workhorse 50 kWh reference", motor: "Select a motor in the planner" },
@@ -113,7 +114,15 @@ export default function ConversionPackageGenerator({
           <span>Vehicle Access Required For Further Verification</span>
         </div>
       )}
-      {readiness && <ProjectStatusCard readiness={readiness} blockers={blockers} onAdvance={onAdvanceReadiness} />}
+      {readiness && (
+        <ProjectOverview
+          compact
+          readiness={readiness}
+          blockers={blockers}
+          onAdvance={onAdvanceReadiness}
+          onNavigate={onNavigate}
+        />
+      )}
       <section className="conversion-package-section" aria-labelledby="package-tasks-heading">
         <h3 id="package-tasks-heading">Task Summary</h3>
         <p>{taskCounts.Complete} complete, {taskCounts["In Progress"]} in progress, {taskCounts.Blocked} blocked, {taskCounts["Not Started"]} not started; {taskValues.filter((task) => task.required && task.status !== "Complete").length} required tasks remain.</p>
@@ -177,7 +186,8 @@ export default function ConversionPackageGenerator({
                   <input type="checkbox" checked={task.required} onChange={(event) => onConversionTaskChange(task.id, "required", event.target.checked)} />
                   Required for readiness
                 </label>
-                {task.id !== `task-${task.categoryId}` && (
+                {task.id !== `task-${task.categoryId}`
+                  && !DONOR_SURVEY_TASKS.some((surveyTask) => surveyTask.id === task.id) && (
                   <button type="button" onClick={() => onRemoveConversionTask(task.id)}>Remove task</button>
                 )}
               </div>

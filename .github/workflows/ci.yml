@@ -11,6 +11,20 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: cevos_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cevos_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v7
 
@@ -37,4 +51,12 @@ jobs:
           dotnet-version: 9.0.x
 
       - name: Test backend
+        env:
+          CEVOS_TEST_DATABASE: Host=127.0.0.1;Port=5432;Database=cevos_test;Username=postgres;Password=postgres
         run: dotnet test backend/Cevos.Api.Tests/Cevos.Api.Tests.csproj
+
+      - name: Build backend
+        run: dotnet build backend/Cevos.Api/Cevos.Api.csproj --no-restore
+
+      - name: Check diff whitespace
+        run: git diff --check

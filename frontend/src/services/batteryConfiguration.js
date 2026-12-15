@@ -1,11 +1,14 @@
+import { COMPONENT_ENTRY_STATUSES } from "../data/componentProvenance.js";
+
 export const BATTERY_CHEMISTRIES = ["LFP", "NMC", "Sodium-ion"];
-export const BATTERY_ENTRY_STATUSES = ["user-provided", "estimated"];
+export const BATTERY_ENTRY_STATUSES = COMPONENT_ENTRY_STATUSES;
 
 const numericFields = [
   ["capacity", "Gross capacity"],
   ["usableCapacityKWh", "Usable capacity"],
   ["weightLb", "Pack weight"],
   ["packSpecificEnergyWhKg", "Pack specific energy"],
+  ["volumetricEnergyDensityWhL", "Volumetric energy density"],
   ["dimensions.lengthMm", "Pack length"],
   ["dimensions.widthMm", "Pack width"],
   ["dimensions.heightMm", "Pack height"],
@@ -45,10 +48,22 @@ const provenanceKeyByPath = {
   "charging.dcPowerKw": "dcPowerKw",
   "charging.maxChargeRateC": "maxChargeRateC",
   packSpecificEnergyWhKg: "packSpecificEnergyWhKg",
+  volumetricEnergyDensityWhL: "volumetricEnergyDensityWhL",
   "costs.cellPrice": "cellPrice",
   "costs.completePackPrice": "completePackPrice",
   "costs.installedConversionSystemPrice": "installedConversionSystemPrice",
   chemistry: "chemistry",
+  "supplier.name": "supplierName",
+  "supplier.url": "supplierUrl",
+  "exactIdentity.manufacturer": "exactIdentityManufacturer",
+  "exactIdentity.modelSku": "exactIdentityModelSku",
+  "exactIdentity.datasheetTitle": "exactIdentityDatasheetTitle",
+  "exactIdentity.documentRevision": "exactIdentityDocumentRevision",
+  "exactIdentity.documentUrl": "exactIdentityDocumentUrl",
+  "requirements.bms": "bmsRequirements",
+  "requirements.thermalManagement": "thermalRequirements",
+  "warranty.years": "warrantyYears",
+  "warranty.miles": "warrantyMiles",
 };
 
 export const updateBatteryConfiguration = (battery, path, value) => {
@@ -62,9 +77,16 @@ export const updateBatteryConfiguration = (battery, path, value) => {
     : "Entered by the user; not independently verified.";
 
   if (provenanceKey) {
+    const previous = updated.specificationProvenance[provenanceKey] ?? {};
     updated.specificationProvenance[provenanceKey] = value === null
-      ? { status: "unknown", notes: null }
-      : { status: entryStatus, notes: inputNotes };
+      ? { ...previous, status: "unknown", notes: null, verificationStatus: "Unreviewed", lastReviewedDate: null }
+      : {
+        ...previous,
+        status: entryStatus,
+        notes: inputNotes,
+        verificationStatus: "Unreviewed",
+        lastReviewedDate: null,
+      };
   }
   if (path === "weightLb" && updated.workhorseTier && updated.measurementOverride) {
     updated.measurementOverride = {
@@ -190,7 +212,15 @@ const isHttpsUrl = (value) => {
 
 export const getBatteryWeightEstimateLb = (battery) => {
   if (Number.isFinite(battery?.weightLb) && battery.weightLb > 0) {
-    return { weightLb: battery.weightLb, basis: "entered pack weight" };
+    const provenance = battery.specificationProvenance?.packWeightLb?.status;
+    const basis = provenance === "estimated"
+      ? "estimated pack weight (not independently verified)"
+      : provenance === "legacy-unverified"
+        ? "legacy catalog pack weight (unverified)"
+        : provenance === "user-provided"
+          ? "user-entered pack weight (not independently verified)"
+          : "entered pack weight (not independently verified)";
+    return { weightLb: battery.weightLb, basis };
   }
   const specificEnergy = battery?.packSpecificEnergyWhKg;
   if (!Number.isFinite(specificEnergy) || specificEnergy <= 0
@@ -210,10 +240,14 @@ export const getBatteryRangeEstimate = (battery, milesPerKWh = 3) => {
     return { miles: null, basis: "invalid", assumptions: errors };
   }
   if (battery.usableCapacityKWh !== null) {
+    const estimated = battery.specificationProvenance?.usableCapacityKWh?.status === "estimated";
     return {
       miles: Math.round(battery.usableCapacityKWh * milesPerKWh),
-      basis: "usable capacity",
-      assumptions: [`${milesPerKWh} miles per usable kWh; planning estimate only.`],
+      basis: estimated ? "estimated usable capacity" : "usable capacity",
+      assumptions: [
+        ...(estimated ? ["Usable capacity is an estimate and is not independently verified."] : []),
+        `${milesPerKWh} miles per usable kWh; planning estimate only.`,
+      ],
     };
   }
   return {
@@ -224,6 +258,105 @@ export const getBatteryRangeEstimate = (battery, milesPerKWh = 3) => {
       `${milesPerKWh} miles per kWh is a legacy planning assumption, not measured vehicle efficiency.`,
     ],
   };
+};
+
+const fitResult = ({ label, value, limit, unit, provenance }) => {
+  if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(limit) || limit <= 0) {
+    return {
+      label,
+      value: Number.isFinite(value) ? value : null,
+      limit: Number.isFinite(limit) ? limit : null,
+      unit,
+      status: "NOT ASSESSED",
+      provenance: provenance || "Unknown",
+      detail: !Number.isFinite(value) || value <= 0
+        ? "Battery value is missing."
+        : "Entered available envelope or mass budget is missing.",
+    };
+  }
+  const status = value > limit ? "FAIL" : value === limit ? "MARGINAL" : "PASS";
+  return {
+    label,
+    value,
+    limit,
+    unit,
+    status,
+    provenance: provenance || "Unclassified",
+    detail: status === "FAIL"
+      ? `Battery value exceeds the entered limit by ${(value - limit).toFixed(1)} ${unit}.`
+      : status === "MARGINAL"
+        ? "Battery value equals the entered limit; no clearance margin is modeled."
+        : `Battery value is ${(limit - value).toFixed(1)} ${unit} below the entered limit.`,
+  };
+};
+
+const getEffectiveEnvelope = (availablePackEnvelope = {}, clearanceMm = {}) => ({
+  lengthMm: Number.isFinite(availablePackEnvelope.lengthMm) && Number.isFinite(clearanceMm.lengthMm)
+    ? availablePackEnvelope.lengthMm - clearanceMm.lengthMm
+    : availablePackEnvelope.lengthMm,
+  widthMm: Number.isFinite(availablePackEnvelope.widthMm) && Number.isFinite(clearanceMm.widthMm)
+    ? availablePackEnvelope.widthMm - clearanceMm.widthMm
+    : availablePackEnvelope.widthMm,
+  heightMm: Number.isFinite(availablePackEnvelope.heightMm) && Number.isFinite(clearanceMm.heightMm)
+    ? availablePackEnvelope.heightMm - clearanceMm.heightMm
+    : availablePackEnvelope.heightMm,
+});
+
+export const validatePackagingInputs = (packagingInputs = {}) => {
+  const errors = [];
+  const clearance = packagingInputs.clearanceMm || {};
+  for (const [key, label] of [
+    ["lengthMm", "Length clearance"],
+    ["widthMm", "Width clearance"],
+    ["heightMm", "Height clearance"],
+  ]) {
+    const value = clearance[key];
+    if (value !== null && value !== undefined && (!Number.isFinite(value) || value < 0)) {
+      errors.push(`${label} must be a non-negative number or unknown.`);
+    }
+  }
+  if (packagingInputs.mountingStatus && !["unknown", "not-reviewed", "preliminary", "reviewed"].includes(packagingInputs.mountingStatus)) {
+    errors.push("Mounting status must be unknown, not-reviewed, preliminary, or reviewed.");
+  }
+  if (packagingInputs.serviceAccessStatus && !["unknown", "not-reviewed", "preliminary", "reviewed"].includes(packagingInputs.serviceAccessStatus)) {
+    errors.push("Service-access status must be unknown, not-reviewed, preliminary, or reviewed.");
+  }
+  return errors;
+};
+
+export const getBatteryPackagingChecks = (battery, availablePackEnvelope = {}, massBudgetLb = null, packagingInputs = {}) => {
+  const provenance = battery?.specificationProvenance ?? {};
+  const effectiveEnvelope = getEffectiveEnvelope(availablePackEnvelope, packagingInputs.clearanceMm);
+  return [
+    fitResult({
+      label: "Length Fit",
+      value: battery?.dimensions?.lengthMm,
+      limit: effectiveEnvelope.lengthMm,
+      unit: "mm",
+      provenance: provenance.lengthMm?.status,
+    }),
+    fitResult({
+      label: "Width Fit",
+      value: battery?.dimensions?.widthMm,
+      limit: effectiveEnvelope.widthMm,
+      unit: "mm",
+      provenance: provenance.widthMm?.status,
+    }),
+    fitResult({
+      label: "Height Fit",
+      value: battery?.dimensions?.heightMm,
+      limit: effectiveEnvelope.heightMm,
+      unit: "mm",
+      provenance: provenance.heightMm?.status,
+    }),
+    fitResult({
+      label: "Mass Fit",
+      value: battery?.weightLb,
+      limit: massBudgetLb,
+      unit: "lb",
+      provenance: provenance.packWeightLb?.status,
+    }),
+  ];
 };
 
 const dimensionsFit = (packDimensions, availableDimensions) => {
@@ -239,6 +372,7 @@ export const compareWorkhorsePackages = ({
   packages,
   vehicleEfficiencyMilesPerKWh,
   availablePackEnvelope,
+  clearanceMm,
   batteryWeightBudgetLb,
 }) => packages.map((battery) => {
   const weight = getBatteryWeightEstimateLb(battery);
@@ -250,7 +384,7 @@ export const compareWorkhorsePackages = ({
       basis: "usable energy × entered vehicle efficiency",
     }
     : { miles: null, basis: "unknown—enter usable capacity and vehicle efficiency" };
-  const packaging = dimensionsFit(battery.dimensions, availablePackEnvelope);
+  const packaging = dimensionsFit(battery.dimensions, getEffectiveEnvelope(availablePackEnvelope, clearanceMm));
   const weightStatus = weight.weightLb === null || !Number.isFinite(batteryWeightBudgetLb)
       || batteryWeightBudgetLb <= 0
     ? "unknown"

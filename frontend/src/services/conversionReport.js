@@ -1,5 +1,11 @@
 import { COST_CATEGORIES as COST_CATEGORIES_FOR_REPORT } from "./conversionCostCalculator.js";
+import { getConversionInputProvenance } from "./conversionInputProvenance.js";
+import { getProcurementSummary, getSupplierOnboardingSummary, normalizeQuotes, normalizeSuppliers } from "./procurement.js";
 import { analyzeEvidenceGaps, getRequirementTemplate, isQx60Vehicle } from "./engineeringTraceability.js";
+import {
+  PROJECT_HEALTH_CALIBRATION_STATUS,
+  PROJECT_HEALTH_METHODOLOGY_VERSION,
+} from "./projectHealthPolicy.js";
 import {
   BUILD_READINESS_STAGES,
   CONVERSION_TASK_CATEGORIES,
@@ -9,6 +15,8 @@ import {
   getConversionTaskSummary,
   getTraceabilitySummary,
   normalizeProjectBom,
+  normalizeProjectBomLines,
+  getProjectBomSummary,
   normalizeConversionTasks,
 } from "./conversionPackagePlanning.js";
 
@@ -75,6 +83,9 @@ export const getConversionReportSections = ({
   buildReadinessStatus = DEFAULT_BUILD_READINESS_STATUS,
   conversionTasks,
   projectBom,
+  projectBomLines,
+  suppliers = [],
+  quotes = [],
   engineeringTraceabilityRecords = [],
   readiness,
   blockers = [],
@@ -95,6 +106,8 @@ export const getConversionReportSections = ({
   weightBalanceInputs,
   weightBalanceEstimate,
   bom,
+  engineeringCompletionEntries = {},
+  inputProvenance = null,
 }) => {
   const additionalComponents = Array.isArray(weightBalanceInputs?.additionalComponents)
     ? weightBalanceInputs.additionalComponents
@@ -115,6 +128,33 @@ export const getConversionReportSections = ({
     battery: selectedBattery,
     motor: selectedMotor,
   }));
+  const lineBom = normalizeProjectBomLines(projectBomLines);
+  const lineBomSummary = getProjectBomSummary(lineBom);
+  const procurementSummary = getProcurementSummary({ suppliers, quotes, bomLines: lineBom });
+  const supplierOnboardingSummary = getSupplierOnboardingSummary(suppliers);
+  const supplierLookup = new Map(normalizeSuppliers(suppliers).map((supplier) => [supplier.id, supplier]));
+  const normalizedQuotes = normalizeQuotes(quotes);
+  const conversionInputs = inputProvenance || getConversionInputProvenance({
+    vehicle: selectedVehicle,
+    battery: selectedBattery,
+    motor: selectedMotor,
+    engineeringTraceabilityRecords,
+    traceability,
+    completionEntries: engineeringCompletionEntries,
+    weightBalanceInputs,
+    weightBalanceEstimate,
+    rangeInputs,
+    rangeEstimate,
+    conversionCostInputs,
+    conversionCostEstimate,
+    compatibilityAssessment: assessment,
+    tasks: normalizedTasks,
+    projectBom: structuredBom,
+    projectBomLines: lineBom,
+    suppliers,
+    quotes: normalizedQuotes,
+    blockers,
+  });
   const sections = [
     {
       title: "Build Summary",
@@ -234,10 +274,37 @@ export const getConversionReportSections = ({
 
   sections.push(
     {
+      title: "Manual / Selected Inputs",
+      lines: conversionInputs.manualInputs,
+    },
+    {
+      title: "Estimated / Derived Outputs",
+      lines: conversionInputs.estimatedOutputs,
+    },
+    {
+      title: "Still Needed for Calculations",
+      lines: conversionInputs.stillNeeded.length
+        ? conversionInputs.stillNeeded
+        : ["No calculator input gaps are currently reported; readiness and verification gates may still remain open."],
+    },
+  );
+
+  sections.push(
+    {
       title: "Project Status",
       lines: [
         `Current stage: ${readiness?.currentStage || stage}.`,
         `Next stage: ${readiness?.nextStage || "No further stage"}.`,
+      ],
+    },
+    {
+      title: "Project Health Methodology",
+      lines: [
+        `Methodology version: ${PROJECT_HEALTH_METHODOLOGY_VERSION}.`,
+        `Calibration status: ${PROJECT_HEALTH_CALIBRATION_STATUS}.`,
+        "Interpretation: heuristic operational indicators only; not validated engineering, safety, release, or investment limits.",
+        "Data readiness: no donor vehicle, completed conversion program, reviewed project revision dataset, or validated delay/rework outcome dataset is available for calibration.",
+        "Template scope: QX60 is the only approved vehicle evidence template; vehicle verification remains model-level at 5/21 (23.8%).",
       ],
     },
     {
@@ -276,6 +343,36 @@ export const getConversionReportSections = ({
         const linkedTasks = normalizedTasks.filter((task) => task.linkedBomItemId === item.id);
         return `${item.category}: ${item.item} [${item.classification}]; associated tasks: ${linkedTasks.length ? linkedTasks.map((task) => `${task.title} (${task.status})`).join(", ") : "none"}.`;
       }),
+    },
+    {
+      title: "Line-Item BOM",
+      lines: lineBom.length
+        ? [
+            `Total lines: ${lineBomSummary.totalLines}; selected: ${lineBomSummary.Selected}; estimated: ${lineBomSummary.Estimated}; pending: ${lineBomSummary.Pending}; missing: ${lineBomSummary.Missing}; missing required: ${lineBomSummary.missingRequired}.`,
+            `Estimated extension: $${Math.round(lineBomSummary.estimatedCost).toLocaleString("en-US")}.`,
+            ...lineBom.map((item) => {
+              const linkedTask = normalizedTasks.find((task) => task.id === item.linkedTaskId);
+              const extension = item.unitCost == null ? "cost not set" : `${item.currency} ${(item.unitCost * item.quantity).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+              return `${item.category}: ${item.description || "Unnamed item"}; part ${item.partNumber || "not recorded"}; supplier ${item.supplier || "not recorded"}; quantity ${item.quantity} ${item.unit}; status ${item.lineStatus}; sourcing ${item.sourcingStatus}; priority ${item.priority}; cost ${extension}; task ${linkedTask?.title || "not linked"}; evidence ${item.evidenceId || "not linked"}${item.required ? "; required" : "; optional"}${item.notes ? `; notes ${item.notes}` : ""}.`;
+            }),
+          ]
+        : ["No line-item BOM records are available."],
+    },
+    {
+      title: "Supplier & Quote Summary",
+      lines: [
+        `Suppliers: ${procurementSummary.supplierCount}; quotes: ${procurementSummary.quoteCount}; open: ${procurementSummary.openQuotes}; approved: ${procurementSummary.approvedQuotes}.`,
+        `Approved quote amount: $${procurementSummary.approvedAmount.toLocaleString("en-US", { maximumFractionDigits: 2 })}.`,
+        `Required BOM lines missing quotes: ${procurementSummary.missingQuotes}.`,
+        `Supplier onboarding: ${supplierOnboardingSummary.Approved} approved; ${supplierOnboardingSummary["Qualification Review"]} in qualification review; ${supplierOnboardingSummary.incomplete} incomplete.`,
+        ...(normalizedQuotes.length
+          ? normalizedQuotes.map((quote) => {
+              const supplier = supplierLookup.get(quote.supplierId);
+              const bomLine = lineBom.find((item) => item.id === quote.bomLineId);
+              return `${quote.quoteNumber || "Unnumbered quote"}${quote.revision ? ` Rev ${quote.revision}` : ""}: ${supplier?.name || "Supplier not selected"}; BOM ${bomLine?.description || "not selected"}; ${quote.status}; ${quote.amount == null ? "amount not entered" : `${quote.currency} ${quote.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}; valid until ${quote.validUntil || "not entered"}; source ${quote.sourceUrl || "not recorded"}${quote.evidenceId ? `; evidence ${quote.evidenceId}` : ""}.`;
+            })
+          : ["No supplier quotes have been recorded."]),
+      ],
     },
     {
       title: "Verification Summary",

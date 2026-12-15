@@ -1,9 +1,9 @@
-export default function CurrentBuildCard({ build, compatibilityStatus }) {
+export default function CurrentBuildCard({ build, compatibilityStatus, isDemoBuild = false }) {
   return (
     <section className="results" aria-labelledby="current-build-heading">
       <h2 id="current-build-heading">Current Build</h2>
+      {isDemoBuild && <span className="sample-baseline-badge">Sample Baseline</span>}
       <p><strong>Name:</strong> {build.name}</p>
-      <p><strong>Project Stage:</strong> {build.status}</p>
       <p><strong>Compatibility Status:</strong> {compatibilityStatus || "Additional inputs required"}</p>
       <p><strong>Vehicle:</strong> {build.vehicle}</p>
       <p><strong>Battery:</strong> {build.battery}</p>

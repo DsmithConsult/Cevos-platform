@@ -7,6 +7,13 @@ import {
   CONVERSION_TASK_CATEGORIES,
   CONVERSION_TASK_STATUSES,
   createDefaultConversionTasks,
+  DONOR_SURVEY_TASKS,
+  createBomLineItem,
+  normalizeProjectBomLines,
+  getProjectBomSummary,
+  updateProjectBomLine,
+  addProjectBomLine,
+  removeProjectBomLine,
   createConversionTask,
   createProjectBom,
   getConversionEvidenceActions,
@@ -30,13 +37,14 @@ test("defines the project readiness lifecycle and initializes all task categorie
     "Conversion Complete",
   ]);
   const tasks = createDefaultConversionTasks();
-  assert.equal(tasks.length, CONVERSION_TASK_CATEGORIES.length);
+  assert.equal(tasks.length, CONVERSION_TASK_CATEGORIES.length + DONOR_SURVEY_TASKS.length);
   assert.ok(tasks.every((task) => task.status === "Not Started"));
+  assert.equal(DONOR_SURVEY_TASKS.length, 5);
   assert.equal(CONVERSION_TASK_STATUSES.length, 4);
   assert.equal(normalizeConversionTasks({ measurements: "Complete" })
     .find((task) => task.categoryId === "measurements").status, "Complete");
   assert.deepEqual(getConversionTaskSummary(tasks), {
-    "Not Started": 7,
+    "Not Started": CONVERSION_TASK_CATEGORIES.length + DONOR_SURVEY_TASKS.length,
     "In Progress": 0,
     Complete: 0,
     Blocked: 0,
@@ -82,6 +90,37 @@ test("tasks link to BOM items and legacy unknown BOM states normalize to Pending
   const linkedTask = taskRecords.find((item) => item.id === task.id);
   assert.equal(linkedTask.linkedBomItemId, "inverter");
   assert.equal(bom.some((item) => item.id === linkedTask.linkedBomItemId), true);
+});
+
+test("line-item BOM supports exact sourcing fields and calculated extension totals", () => {
+  const item = createBomLineItem({
+    category: "Motor",
+    description: "Rear drive unit",
+    partNumber: "RDU-2026",
+    supplier: "Example Drive Systems",
+    quantity: 2,
+    unit: "ea",
+    lineStatus: "Selected",
+    sourcingStatus: "Quoted",
+    priority: "Critical",
+    unitCost: 12500,
+  });
+  const items = normalizeProjectBomLines([item]);
+  const summary = getProjectBomSummary(items);
+
+  assert.equal(item.partNumber, "RDU-2026");
+  assert.equal(item.supplier, "Example Drive Systems");
+  assert.equal(item.quantity, 2);
+  assert.equal(summary.Selected, 1);
+  assert.equal(summary.estimatedCost, 25000);
+
+  const updated = updateProjectBomLine(items, item.id, { quantity: 1, sourcingStatus: "Ordered" });
+  assert.equal(updated[0].quantity, 1);
+  assert.equal(updated[0].sourcingStatus, "Ordered");
+
+  const withAdded = addProjectBomLine(updated, { category: "Safety", description: "Disconnect" });
+  assert.equal(withAdded.length, 2);
+  assert.equal(removeProjectBomLine(withAdded, withAdded[1].id).length, 1);
 });
 
 test("readiness gates prevent advancement when the next stage requirements are missing", () => {

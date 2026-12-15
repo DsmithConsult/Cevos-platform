@@ -1,5 +1,11 @@
-import { useState } from "react";
-import { BATTERY_CHEMISTRIES, validateBatteryConfiguration } from "../services/batteryConfiguration";
+import BatteryPackagingReadiness from "./BatteryPackagingReadiness";
+import ComponentProvenanceFields from "./ComponentProvenanceFields";
+import { useEffect, useState } from "react";
+import {
+  BATTERY_CHEMISTRIES,
+  BATTERY_ENTRY_STATUSES,
+  validateBatteryConfiguration,
+} from "../services/batteryConfiguration";
 
 const envelopeFields = [
   ["lengthMm", "Length (mm)"],
@@ -16,6 +22,16 @@ const packageFields = [
   ["dimensions.heightMm", "Pack height", "mm"],
   ["costs.completePackPrice", "Complete-pack price", "USD"],
 ];
+
+const provenanceKeyForPath = (path) => ({
+  usableCapacityKWh: "usableCapacityKWh",
+  weightLb: "packWeightLb",
+  packSpecificEnergyWhKg: "packSpecificEnergyWhKg",
+  "dimensions.lengthMm": "lengthMm",
+  "dimensions.widthMm": "widthMm",
+  "dimensions.heightMm": "heightMm",
+  "costs.completePackPrice": "completePackPrice",
+})[path] || path;
 
 const getValue = (object, path) => path.split(".").reduce((value, key) => value?.[key], object);
 
@@ -39,11 +55,15 @@ export default function WorkhorsePackageComparison({
   packages,
   comparisonInputs,
   comparisons,
+  selectedBatteryId,
   onPackageChange,
   onComparisonInputChange,
   onSelectPackage,
 }) {
   const [expandedPackageId, setExpandedPackageId] = useState(null);
+  useEffect(() => {
+    setExpandedPackageId(null);
+  }, [selectedBatteryId]);
   const packageById = new Map(comparisons.map((result) => [result.battery.id, result]));
   return (
     <section aria-labelledby="workhorse-heading">
@@ -56,9 +76,10 @@ export default function WorkhorsePackageComparison({
           screening does not establish safety, roadworthiness, or regulatory compliance.
         </p>
         <p>
-          Entered packaging measurements are also used by vehicle-specific compatibility screening
-          when a package is selected. Dimension screening allows reorientation of rectangular
-          dimensions and does not account for clearances, structure, mounting, or service access.
+          User-entered envelope values are also used by vehicle-specific compatibility screening
+          when a package is selected. They are not donor measurements unless supported by a
+          vehicle-specific measurement record. Dimension screening allows reorientation of
+          rectangular dimensions and does not establish fitment, mounting, or service access.
         </p>
       </details>
       <div className="battery-configuration-grid">
@@ -71,10 +92,19 @@ export default function WorkhorsePackageComparison({
         {envelopeFields.map(([key, label]) => (
           <NumberInput
             key={key}
-            label={`Measured available pack envelope: ${label}`}
+            label={`Available pack envelope (user-entered, unverified): ${label}`}
             unit=""
             value={comparisonInputs.availablePackEnvelope[key]}
             onChange={(value) => onComparisonInputChange(`availablePackEnvelope.${key}`, value)}
+          />
+        ))}
+        {envelopeFields.map(([key, label]) => (
+          <NumberInput
+            key={`clearance-${key}`}
+            label={`Required packaging clearance: ${label}`}
+            unit=""
+            value={comparisonInputs.clearanceMm?.[key]}
+            onChange={(value) => onComparisonInputChange(`clearanceMm.${key}`, value)}
           />
         ))}
         <NumberInput
@@ -83,6 +113,48 @@ export default function WorkhorsePackageComparison({
           value={comparisonInputs.batteryWeightBudgetLb}
           onChange={(value) => onComparisonInputChange("batteryWeightBudgetLb", value)}
         />
+        <label>
+          Mounting interface status
+          <select
+            aria-label="Mounting interface status"
+            value={comparisonInputs.mountingStatus ?? "unknown"}
+            onChange={(event) => onComparisonInputChange("mountingStatus", event.target.value)}
+          >
+            <option value="unknown">Unknown</option>
+            <option value="not-reviewed">Not reviewed</option>
+            <option value="preliminary">Preliminary</option>
+            <option value="reviewed">Reviewed</option>
+          </select>
+        </label>
+        <label>
+          Mounting notes
+          <textarea
+            aria-label="Mounting notes"
+            value={comparisonInputs.mountingNotes ?? ""}
+            onChange={(event) => onComparisonInputChange("mountingNotes", event.target.value || null)}
+          />
+        </label>
+        <label>
+          Service-access status
+          <select
+            aria-label="Service-access status"
+            value={comparisonInputs.serviceAccessStatus ?? "unknown"}
+            onChange={(event) => onComparisonInputChange("serviceAccessStatus", event.target.value)}
+          >
+            <option value="unknown">Unknown</option>
+            <option value="not-reviewed">Not reviewed</option>
+            <option value="preliminary">Preliminary</option>
+            <option value="reviewed">Reviewed</option>
+          </select>
+        </label>
+        <label>
+          Service-access notes
+          <textarea
+            aria-label="Service-access notes"
+            value={comparisonInputs.serviceAccessNotes ?? ""}
+            onChange={(event) => onComparisonInputChange("serviceAccessNotes", event.target.value || null)}
+          />
+        </label>
       </div>
 
       <div className="battery-configuration-grid">
@@ -90,6 +162,7 @@ export default function WorkhorsePackageComparison({
           const result = packageById.get(battery.id);
           const errors = validateBatteryConfiguration(battery);
           const override = battery.measurementOverride ?? {};
+          const isSelected = battery.id === selectedBatteryId;
           const requiredInputs = [
             result?.estimatedRangeMiles == null && "Usable capacity and vehicle efficiency",
             result?.packagingStatus === "unknown" && "Pack and measured envelope dimensions",
@@ -103,18 +176,38 @@ export default function WorkhorsePackageComparison({
             <article key={battery.id} aria-label={`${battery.workhorseTier} package`}>
               <h3>{battery.workhorseTier} — {battery.capacity} kWh nominal</h3>
               <p>{battery.packageDescription} Intended for: {battery.intendedVehicleSegment}.</p>
-              <details
-                open={expandedPackageId === battery.id}
-              >
-                <summary
-                  onClick={(event) => {
-                    event.preventDefault();
-                    setExpandedPackageId((current) => current === battery.id ? null : battery.id);
-                  }}
+              {isSelected ? (
+                <p className="workhorse-selected-note">
+                  Selected package inputs are shown in Configure Battery Pack below.
+                </p>
+              ) : (
+                <details open={expandedPackageId === battery.id}>
+                  <summary
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setExpandedPackageId((current) => current === battery.id ? null : battery.id);
+                    }}
+                  >
+                    Configure {battery.workhorseTier} specifications and pricing
+                  </summary>
+                  {expandedPackageId === battery.id && <>
+              <label>
+                Classify new entries as
+                <select
+                  aria-label={`${battery.workhorseTier} classify new entries as`}
+                  value={battery.entryStatus ?? "user-provided"}
+                  onChange={(event) => onPackageChange(battery.id, "entryStatus", event.target.value)}
                 >
-                  Configure {battery.workhorseTier} specifications and pricing
-                </summary>
-                {expandedPackageId === battery.id && <>
+                  {BATTERY_ENTRY_STATUSES.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+              </label>
+              <ComponentProvenanceFields
+                label={`${battery.workhorseTier} component record`}
+                provenance={battery}
+                onChange={(field, value) => onPackageChange(battery.id, field, value)}
+              />
               <label>
                 {battery.workhorseTier} battery chemistry
                 <select
@@ -128,16 +221,30 @@ export default function WorkhorsePackageComparison({
                   ))}
                 </select>
               </label>
+              <ComponentProvenanceFields
+                label={`${battery.workhorseTier} chemistry`}
+                provenance={battery.specificationProvenance?.chemistry}
+                onChange={(field, value) => onPackageChange(battery.id, `specificationProvenance.chemistry.${field}`, value)}
+              />
               <div className="battery-configuration-grid">
-                {packageFields.map(([path, label, unit]) => (
-                  <NumberInput
-                    key={path}
-                    label={`${battery.workhorseTier} ${label}`}
-                    unit={unit}
-                    value={getValue(battery, path)}
-                    onChange={(value) => onPackageChange(battery.id, path, value)}
-                  />
-                ))}
+                {packageFields.map(([path, label, unit]) => {
+                  const provenanceKey = provenanceKeyForPath(path);
+                  return (
+                    <div className="battery-specification-field" key={path}>
+                      <NumberInput
+                        label={`${battery.workhorseTier} ${label}`}
+                        unit={unit}
+                        value={getValue(battery, path)}
+                        onChange={(value) => onPackageChange(battery.id, path, value)}
+                      />
+                      <ComponentProvenanceFields
+                        label={`${battery.workhorseTier} ${label}`}
+                        provenance={battery.specificationProvenance?.[provenanceKey]}
+                        onChange={(field, value) => onPackageChange(battery.id, `specificationProvenance.${provenanceKey}.${field}`, value)}
+                      />
+                    </div>
+                  );
+                })}
               </div>
               <label>
                 Supplier name
@@ -193,8 +300,22 @@ export default function WorkhorsePackageComparison({
                   </label>
                 ))}
               </details>
-                </>}
-              </details>
+                  </>}
+                </details>
+              )}
+
+              {!isSelected && (
+                <BatteryPackagingReadiness
+                  battery={battery}
+                  availablePackEnvelope={comparisonInputs.availablePackEnvelope}
+                  massBudgetLb={comparisonInputs.batteryWeightBudgetLb}
+                  clearanceMm={comparisonInputs.clearanceMm}
+                  mountingStatus={comparisonInputs.mountingStatus}
+                  mountingNotes={comparisonInputs.mountingNotes}
+                  serviceAccessStatus={comparisonInputs.serviceAccessStatus}
+                  serviceAccessNotes={comparisonInputs.serviceAccessNotes}
+                />
+              )}
 
               <dl>
                 <dt>Capacity</dt>
@@ -244,7 +365,10 @@ export default function WorkhorsePackageComparison({
               <button
                 type="button"
                 disabled={Boolean(result?.blocked) || errors.length > 0}
-                onClick={() => onSelectPackage(battery)}
+                onClick={() => {
+                  onSelectPackage(battery);
+                  setExpandedPackageId(null);
+                }}
               >
                 Use this reference configuration
               </button>

@@ -1,0 +1,14 @@
+name: Deployment
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Block unconfigured deployment
+        run: |
+          echo "No deployment provider or approved target is configured. Provide the target, artifact, environment, secrets, TLS edge, rollback, monitoring, and recovery controls before enabling deployment."
+          exit 1

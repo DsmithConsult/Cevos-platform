@@ -123,35 +123,42 @@ const verificationStatusSet = new Set(VERIFICATION_STATUSES);
 const confidenceLevelSet = new Set(Object.keys(CONFIDENCE_LEVELS).map(Number));
 
 const QX60_REQUIREMENTS = [
-  ["vehicle-build", "Vehicle", "VIN/build information"],
-  ["vehicle-certification-label", "Vehicle", "Door-jamb certification label"],
-  ["vehicle-total-weight-measurement", "Vehicle", "Total vehicle scale measurement"],
-  ["vehicle-front-axle-measurement", "Vehicle", "Front axle scale measurement"],
-  ["vehicle-rear-axle-measurement", "Vehicle", "Rear axle scale measurement"],
-  ["battery-supplier-datasheet", "Battery", "Supplier datasheet"],
-  ["battery-weight", "Battery", "Pack weight"],
-  ["battery-dimensions", "Battery", "Pack dimensions"],
-  ["battery-nominal-voltage", "Battery", "Nominal voltage"],
-  ["battery-continuous-current", "Battery", "Continuous current rating"],
-  ["motor-manufacturer-documentation", "Motor", "Manufacturer documentation"],
-  ["motor-power-rating", "Motor", "Power rating"],
-  ["motor-torque-rating", "Motor", "Torque rating"],
-  ["inverter-datasheet", "Inverter", "Datasheet"],
-  ["inverter-voltage-compatibility", "Inverter", "Voltage compatibility"],
-  ["inverter-current-limits", "Inverter", "Current limits"],
-  ["inverter-can-documentation", "Inverter", "CAN/interface documentation"],
-].map(([requirementId, system, label]) => ({
+  ["vehicle-build", "Vehicle", "VIN/build information", "Critical"],
+  ["vehicle-certification-label", "Vehicle", "Door-jamb certification label", "Critical"],
+  ["vehicle-total-weight-measurement", "Vehicle", "Total vehicle scale measurement", "Critical"],
+  ["vehicle-front-axle-measurement", "Vehicle", "Front axle scale measurement", "Critical"],
+  ["vehicle-rear-axle-measurement", "Vehicle", "Rear axle scale measurement", "Critical"],
+  ["battery-supplier-datasheet", "Battery", "Supplier datasheet", "Critical"],
+  ["battery-weight", "Battery", "Pack weight", "Critical"],
+  ["battery-dimensions", "Battery", "Pack dimensions", "Critical"],
+  ["battery-nominal-voltage", "Battery", "Nominal voltage", "Critical"],
+  ["battery-continuous-current", "Battery", "Continuous current rating", "High"],
+  ["motor-manufacturer-documentation", "Motor", "Manufacturer documentation", "Critical"],
+  ["motor-power-rating", "Motor", "Power rating", "High"],
+  ["motor-torque-rating", "Motor", "Torque rating", "High"],
+  ["inverter-datasheet", "Inverter", "Datasheet", "Critical"],
+  ["inverter-voltage-compatibility", "Inverter", "Voltage compatibility", "High"],
+  ["inverter-current-limits", "Inverter", "Current limits", "High"],
+  ["inverter-can-documentation", "Inverter", "CAN/interface documentation", "High"],
+].map(([requirementId, system, label, impact]) => ({
   requirementId,
   system,
   label,
+  impact,
   applicable: true,
 }));
+
+const REQUIREMENT_IMPACTS = new Set(["Critical", "High", "Medium", "Low"]);
 
 export const QX60_REQUIREMENT_TEMPLATE = Object.freeze({
   schemaVersion: REQUIREMENT_TEMPLATE_SCHEMA_VERSION,
   templateId: "qx60-engineering-evidence-v1",
   requirements: Object.freeze(QX60_REQUIREMENTS.map((requirement) => Object.freeze(requirement))),
 });
+
+const REQUIREMENT_TEMPLATE_REGISTRY = new Map([
+  [QX60_REQUIREMENT_TEMPLATE.templateId, QX60_REQUIREMENT_TEMPLATE],
+]);
 
 export const isQx60Vehicle = (vehicle) => {
   const identifier = String(vehicle?.canonicalId || vehicle?.id || "").toLowerCase();
@@ -349,6 +356,9 @@ export const validateRequirementTemplate = (template) => {
     if (requirement.applicable !== undefined && typeof requirement.applicable !== "boolean") {
       throw new TypeError("Requirement applicable must be a boolean when provided.");
     }
+    if (requirement.impact !== undefined && !REQUIREMENT_IMPACTS.has(requirement.impact)) {
+      throw new RangeError("Requirement impact must be Critical, High, Medium, or Low.");
+    }
   }
   return template;
 };
@@ -384,15 +394,25 @@ const validateRequirements = (requirements) => {
     if (requirement.applicable !== undefined && typeof requirement.applicable !== "boolean") {
       throw new TypeError("Requirement applicable must be a boolean when provided.");
     }
+    if (requirement.impact !== undefined && !REQUIREMENT_IMPACTS.has(requirement.impact)) {
+      throw new RangeError("Requirement impact must be Critical, High, Medium, or Low.");
+    }
   }
   return requirements;
 };
 
+export const listRequirementTemplates = () => [...REQUIREMENT_TEMPLATE_REGISTRY.values()].map((template) => ({
+  templateId: template.templateId,
+  schemaVersion: template.schemaVersion,
+  requirementCount: template.requirements.length,
+}));
+
 export const getRequirementTemplate = (templateId = QX60_REQUIREMENT_TEMPLATE.templateId) => {
-  if (templateId !== QX60_REQUIREMENT_TEMPLATE.templateId) {
+  const template = REQUIREMENT_TEMPLATE_REGISTRY.get(templateId);
+  if (!template) {
     throw new RangeError(`Unknown requirement template: ${templateId}.`);
   }
-  return clone(QX60_REQUIREMENT_TEMPLATE);
+  return clone(template);
 };
 
 export const getApplicableRequirements = (templateOrRequirements) => {

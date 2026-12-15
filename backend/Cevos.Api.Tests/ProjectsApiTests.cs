@@ -36,7 +36,10 @@ public class ProjectsApiTests
         Assert.NotNull(list);
         Assert.Single(list);
 
-        var updateResponse = await client.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest("Updated build"));
+        var updateResponse = await client.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest("Updated build") with
+        {
+            ExpectedRevision = created.Revision
+        });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         var updated = await updateResponse.Content.ReadFromJsonAsync<ProjectDetailDto>();
         Assert.Equal("Updated build", updated?.Name);
@@ -192,13 +195,19 @@ public class ProjectsApiTests
         Assert.Empty((await other.GetFromJsonAsync<ProjectSummaryDto[]>("/api/projects"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/projects/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/projects/{created.Id}/versions")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest() with
+        {
+            ExpectedRevision = created.Revision
+        })).StatusCode);
 
         owner.DefaultRequestHeaders.Remove("X-Test-Role");
         owner.DefaultRequestHeaders.Add("X-Test-Role", "Viewer");
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/projects/{created.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync("/api/projects", CreateRequest())).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PutAsJsonAsync($"/api/projects/{created.Id}", CreateRequest() with
+        {
+            ExpectedRevision = created.Revision
+        })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await owner.DeleteAsync($"/api/projects/{created.Id}")).StatusCode);
     }
 

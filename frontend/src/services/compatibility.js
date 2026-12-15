@@ -25,6 +25,8 @@ export const DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS = Object.freeze({
   networkReview: "not-reviewed",
   qualifiedReviewer: "",
   reviewNotes: "",
+  inverterDatasheetUrl: "",
+  inverterDocumentRevision: "",
 });
 
 const CLASSIFICATION_LABELS = {

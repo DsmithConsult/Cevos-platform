@@ -150,9 +150,9 @@ public sealed class CatalogDatabaseStore
                 await command.ExecuteNonQueryAsync();
                 _isAvailable = true;
             }
-            catch (PostgresException exception) when (exception.SqlState == "42P01")
+            catch (PostgresException exception) when (exception.SqlState is "42P01" or "28P01" or "3D000")
             {
-                _logger.LogWarning(exception, "Canonical catalog schema is not installed; using the canonical JSON catalog.");
+                _logger.LogWarning(exception, "Canonical catalog database or schema is unavailable; using the canonical JSON catalog.");
                 _isAvailable = false;
             }
             catch (PostgresException)

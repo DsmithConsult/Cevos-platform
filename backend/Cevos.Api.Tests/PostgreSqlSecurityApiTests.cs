@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cevos.Api.Data;
 using Cevos.Api.Models;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -243,7 +244,10 @@ public class PostgreSqlSecurityApiTests
             Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
             var project = (await createdResponse.Content.ReadFromJsonAsync<ProjectDetailDto>())!;
             Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/projects/{project.Id}")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/projects/{project.Id}", request)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/projects/{project.Id}", request with
+            {
+                ExpectedRevision = project.Revision
+            })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync("/api/projects/import", request)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/projects", request)).StatusCode);
             Assert.Equal(HttpStatusCode.Created, (await installer.PostAsJsonAsync("/api/projects",
@@ -295,10 +299,11 @@ public class PostgreSqlSecurityApiTests
             var repository = new Cevos.Api.Data.PostgreSqlProjectRepository(
                 new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
                 { ["ConnectionStrings:DefaultConnection"] = connectionString }).Build());
-            await Assert.ThrowsAsync<PostgresException>(() => repository.UpdateAsync(project.Id, new Project
+            await Assert.ThrowsAsync<ProjectRevisionConflictException>(() => repository.UpdateAsync(project.Id, new Project
             {
                 Name = "Invalid update", VehicleId = "qx60", BatteryId = "95kwh", MotorId = "hyperdrive250",
                 Actor = new Cevos.Api.Data.ProjectActor(engineerId, false),
+                ExpectedRevision = 0,
                 ProjectDataJson = """
                     {"engineeringTraceability":{"records":[{"evidenceId":"e1","requirementId":"vin",
                     "subject":{"system":"Vehicle"},"verificationStatus":"Invalid"}]}}

@@ -16,14 +16,19 @@ public class SecurityTestHost : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["Jwt:SigningKey"] = "test-only-signing-key-never-used-in-production",
-                ["Jwt:Issuer"] = "test-issuer",
-                ["Jwt:Audience"] = "test-audience",
-                ["Mfa:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-            }));
+        var testConfiguration = new Dictionary<string, string?>
+        {
+            ["Jwt:SigningKey"] = "test-only-signing-key-never-used-in-production",
+            ["Jwt:Issuer"] = "test-issuer",
+            ["Jwt:Audience"] = "test-audience",
+            ["Mfa:EncryptionKey"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        };
+        var testDatabase = Environment.GetEnvironmentVariable("CEVOS_TEST_DATABASE");
+        if (!string.IsNullOrWhiteSpace(testDatabase))
+        {
+            testConfiguration["ConnectionStrings:DefaultConnection"] = testDatabase;
+        }
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(testConfiguration));
     }
 }
 

@@ -154,7 +154,7 @@ function SuggestedEvidence({ item, evidence }) {
           <ul>
             {evidence[group].map((record, index) => (
               <li key={`${record.label}-${index}`} className={record.discrepancy ? "completion-evidence-discrepancy" : undefined}>
-                {record.label}: {record.value} · Status: {EVIDENCE_STATUSES.find(({ id }) => id === record.status)?.label || record.status} · Source type: {record.sourceType}
+                {record.label}: {record.value} · Status: {EVIDENCE_STATUSES.find(({ id }) => id === record.status)?.label || (record.status === "estimated" ? "Estimated" : record.status)} · Source type: {record.sourceType}
               </li>
             ))}
           </ul>

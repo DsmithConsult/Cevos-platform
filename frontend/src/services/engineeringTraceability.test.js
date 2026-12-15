@@ -15,6 +15,7 @@ import {
   getApplicableRequirements,
   getProjectEvidenceRecords,
   getRequirementTemplate,
+  listRequirementTemplates,
   migrateProjectTraceability,
   supersedeEvidenceRecord,
   updateEvidenceRecord,
@@ -98,10 +99,17 @@ test("provides a validated QX60 template and supports caller-defined templates",
   const qx60 = getRequirementTemplate();
   assert.equal(qx60.templateId, QX60_REQUIREMENT_TEMPLATE.templateId);
   assert.equal(qx60.requirements.length, 17);
+  assert.deepEqual(listRequirementTemplates(), [{
+    templateId: QX60_REQUIREMENT_TEMPLATE.templateId,
+    schemaVersion: 1,
+    requirementCount: 17,
+  }]);
   assert.ok(qx60.requirements.some((item) => item.requirementId === "vehicle-certification-label"));
   assert.ok(qx60.requirements.some((item) => item.requirementId === "battery-continuous-current"));
   assert.ok(qx60.requirements.some((item) => item.requirementId === "motor-power-rating"));
   assert.ok(qx60.requirements.some((item) => item.requirementId === "inverter-can-documentation"));
+  assert.equal(qx60.requirements.find((item) => item.requirementId === "vehicle-build").impact, "Critical");
+  assert.equal(qx60.requirements.find((item) => item.requirementId === "battery-continuous-current").impact, "High");
   assert.notEqual(qx60, QX60_REQUIREMENT_TEMPLATE);
   assert.notEqual(qx60.requirements[0], QX60_REQUIREMENT_TEMPLATE.requirements[0]);
 
@@ -109,6 +117,10 @@ test("provides a validated QX60 template and supports caller-defined templates",
   assert.equal(validateRequirementTemplate(custom), custom);
   assert.deepEqual(getApplicableRequirements(custom).map((item) => item.requirementId), ["custom-item"]);
   assert.throws(() => template(requirement("duplicate"), requirement("duplicate")), /Duplicate/);
+  assert.throws(() => validateRequirementTemplate(template({
+    ...requirement("bad-impact"),
+    impact: "Urgent",
+  })), /Requirement impact/);
   assert.throws(() => getRequirementTemplate("unknown-template"), /Unknown requirement template/);
 });
 

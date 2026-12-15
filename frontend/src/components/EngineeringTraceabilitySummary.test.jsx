@@ -62,7 +62,10 @@ test("renders documentation coverage, service gap results, and grouped inventory
   fireEvent.change(screen.getByLabelText("Document Title"), { target: { value: "Pack Datasheet" } });
   fireEvent.change(screen.getByLabelText("Issuer"), { target: { value: "Battery Supplier" } });
   fireEvent.change(screen.getByLabelText("Document Number"), { target: { value: "PACK-REV-A" } });
+  fireEvent.change(screen.getByLabelText("Document Revision"), { target: { value: "Rev A" } });
   fireEvent.change(screen.getByLabelText("Evidence Locator"), { target: { value: "docs:pack-datasheet" } });
+  fireEvent.change(screen.getByLabelText("Page or Section"), { target: { value: "Mass specifications" } });
+  fireEvent.change(screen.getByLabelText("Observed At"), { target: { value: "2026-12-01" } });
   fireEvent.change(screen.getByLabelText("Evidence Notes"), { target: { value: "Mass section, page 4." } });
   const addForm = screen.getByRole("heading", { name: "Add Evidence Record" }).parentElement;
   fireEvent.click(within(addForm).getByRole("button", { name: "Add Evidence" }));
@@ -73,6 +76,9 @@ test("renders documentation coverage, service gap results, and grouped inventory
   expect(screen.getByText("Verification Needed (1)")).toBeTruthy();
   expect(screen.getByText("Supplier Datasheet")).toBeTruthy();
   expect(screen.getByText("docs:pack-datasheet")).toBeTruthy();
+  expect(screen.getByText("Rev A")).toBeTruthy();
+  expect(screen.getByText("Mass specifications")).toBeTruthy();
+  expect(screen.getByText("2026-12-01")).toBeTruthy();
   expect(screen.getByText("Mass section, page 4.")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: /^Edit evidence / }));
@@ -127,6 +133,42 @@ test("shows superseded evidence in the inventory and exposes it as a gap", () =>
   expect(screen.getAllByText("Superseded", { selector: "dd" })).toHaveLength(2);
   expect(screen.getByText("Missing Evidence (17)")).toBeTruthy();
   expect(document.querySelector(".traceability-record").textContent).toContain("Superseded");
+});
+
+test("filters evidence requirements and opens a gap with the requirement preselected", () => {
+  render(React.createElement(EngineeringTraceabilitySummary, {
+    vehicle: qx60,
+    records: [],
+    onSaveEvidence: () => {},
+  }));
+
+  fireEvent.change(screen.getByLabelText("Filter evidence by system"), {
+    target: { value: "Vehicle" },
+  });
+  fireEvent.change(screen.getByLabelText("Filter evidence by status"), {
+    target: { value: "Missing Evidence" },
+  });
+  fireEvent.change(screen.getByLabelText("Search evidence requirements"), {
+    target: { value: "VIN/build" },
+  });
+
+  const addButtons = screen.getAllByRole("button", { name: "Add evidence" });
+  expect(addButtons.length).toBeGreaterThan(0);
+  fireEvent.click(addButtons[0]);
+  expect(screen.getByLabelText("Evidence requirement").value).toBe("vehicle-build");
+  expect(screen.getByRole("heading", { name: "Add Evidence Record" })).toBeTruthy();
+});
+
+test("opens the requested requirement when routed from a CAD evidence gap", () => {
+  render(React.createElement(EngineeringTraceabilitySummary, {
+    vehicle: qx60,
+    records: [],
+    onSaveEvidence: () => {},
+    initialRequirementId: "battery-dimensions",
+  }));
+
+  expect(screen.getByLabelText("Evidence requirement").value).toBe("battery-dimensions");
+  expect(screen.getByRole("heading", { name: "Add Evidence Record" })).toBeTruthy();
 });
 
 test("does not apply the QX60 template to other vehicles", () => {

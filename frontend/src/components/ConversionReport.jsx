@@ -8,7 +8,11 @@ export default function ConversionReport({
   blockers,
   conversionTasks,
   projectBom,
+  projectBomLines,
+  suppliers,
+  quotes,
   engineeringTraceabilityRecords,
+  engineeringCompletionEntries,
   projectId,
   projectRevision,
   revisionId,
@@ -26,6 +30,7 @@ export default function ConversionReport({
   weightBalanceInputs,
   weightBalanceEstimate,
   bom,
+  inputProvenance,
 }) {
   const sections = getConversionReportSections({
     projectName,
@@ -35,7 +40,11 @@ export default function ConversionReport({
     blockers,
     conversionTasks,
     projectBom,
+    projectBomLines,
+    suppliers,
+    quotes,
     engineeringTraceabilityRecords,
+    engineeringCompletionEntries,
     projectId,
     projectRevision,
     revisionId,
@@ -53,6 +62,7 @@ export default function ConversionReport({
     weightBalanceInputs,
     weightBalanceEstimate,
     bom,
+    inputProvenance,
   });
 
   return (

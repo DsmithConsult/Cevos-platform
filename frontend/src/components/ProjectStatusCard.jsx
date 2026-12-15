@@ -22,6 +22,29 @@ function BlockerItem({ blocker }) {
   );
 }
 
+/**
+ * @typedef {object} ProjectStatusBlocker
+ * @property {string} id
+ * @property {string} title
+ * @property {string} reason
+ * @property {string} impact
+ * @property {string} requiredAction
+ * @property {string} priority
+ * @property {string} source
+ * @property {string} [stage]
+ *
+ * @typedef {object} ProjectStatusReadiness
+ * @property {string} currentStage
+ * @property {string|null} nextStage
+ * @property {string[]} requirementsToAdvance
+ * @property {ProjectStatusBlocker[]} advancementBlockers
+ * @property {ProjectStatusBlocker[]} blockingItems
+ * @property {boolean} canAdvance
+ * @property {string[]} missingRequirements
+ * @property {{title: string, action: string, reason: string, blockerId: string|null}[]} recommendedActions
+ *
+ * @param {{readiness: ProjectStatusReadiness, blockers?: ProjectStatusBlocker[], onAdvance?: () => void}} props
+ */
 export default function ProjectStatusCard({ readiness, blockers = [], onAdvance }) {
   const stageIndex = Math.max(0, BUILD_READINESS_STAGES.indexOf(readiness.currentStage));
   const visibleBlockers = blockers.slice(0, 3);

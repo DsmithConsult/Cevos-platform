@@ -29,7 +29,15 @@ test("range formula produces known conservative, expected, and optimistic exampl
 });
 
 test("range requires usable energy and never substitutes gross capacity", () => {
-  const battery = batteries.find((item) => item.id === "75kwh");
+  const catalogBattery = batteries.find((item) => item.id === "75kwh");
+  const battery = {
+    ...catalogBattery,
+    usableCapacityKWh: null,
+    specificationProvenance: {
+      ...catalogBattery.specificationProvenance,
+      usableCapacityKWh: { status: "unknown", notes: null },
+    },
+  };
   const result = calculateRangeScenarios(battery, makeInputs({ efficiencySource: "measured" }));
   assert.equal(result.status, "incomplete");
   assert.ok(result.errors.some((error) => error.includes("gross capacity is not substituted")));

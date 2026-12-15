@@ -13,31 +13,45 @@ import {
   validateBatteryConfiguration,
 } from "./batteryConfiguration.js";
 
-test("battery catalog supports future chemistry options without assigning unknown Workhorse chemistry", () => {
+test("battery catalog supports chemistry options and preserves estimated Workhorse specifications", () => {
   assert.deepEqual(BATTERY_CHEMISTRIES, ["LFP", "NMC", "Sodium-ion"]);
   const workhorse = batteries.find((item) => item.id === "workhorse-50kwh");
-  assert.equal(workhorse.chemistry, null);
-  assert.equal(workhorse.usableCapacityKWh, null);
+  assert.equal(workhorse.chemistry, "NMC");
+  assert.equal(workhorse.specificationProvenance.chemistry.status, "estimated");
+  assert.equal(workhorse.usableCapacityKWh, 48);
+  assert.equal(workhorse.specificationProvenance.usableCapacityKWh.status, "estimated");
   assert.deepEqual(validateBatteryConfiguration(workhorse), []);
 });
 
-test("usable capacity drives range; unknown usable capacity is explicitly a gross-capacity proxy", () => {
+test("usable capacity drives range and spreadsheet estimates remain explicitly estimated", () => {
   const battery = batteries.find((item) => item.id === "75kwh");
   const configured = updateBatteryConfiguration(battery, "usableCapacityKWh", 60);
   assert.equal(getBatteryRangeEstimate(configured).miles, 180);
-  assert.equal(getBatteryRangeEstimate(configured).basis, "usable capacity");
-  assert.equal(getBatteryRangeEstimate(battery).miles, 225);
-  assert.equal(getBatteryRangeEstimate(battery).basis, "gross-capacity proxy");
+  assert.equal(getBatteryRangeEstimate(configured).basis, "estimated usable capacity");
+  assert.ok(getBatteryRangeEstimate(configured).assumptions.some((item) => /not independently verified/.test(item)));
+  assert.equal(getBatteryRangeEstimate(battery).miles, 216);
+  assert.equal(getBatteryRangeEstimate(battery).basis, "estimated usable capacity");
+  assert.ok(getBatteryRangeEstimate(battery).assumptions.some((item) => /not independently verified/.test(item)));
 });
 
-test("editing specifications records their user-provided status and null clears to unknown", () => {
+test("editing estimated specifications preserves estimate status and null clears to unknown", () => {
   const original = batteries.find((item) => item.id === "workhorse-60kwh");
   const configured = updateBatteryConfiguration(original, "voltageV", 400);
-  assert.equal(configured.specificationProvenance.voltageV.status, "user-provided");
-  assert.equal(original.voltageV, null);
+  assert.equal(configured.specificationProvenance.voltageV.status, "estimated");
+  assert.equal(original.voltageV, 360);
 
   const cleared = updateBatteryConfiguration(configured, "voltageV", null);
   assert.equal(cleared.specificationProvenance.voltageV.status, "unknown");
+});
+
+test("exact battery identity remains separate and resets review state after editing", () => {
+  const original = batteries.find((item) => item.id === "75kwh");
+  const configured = updateBatteryConfiguration(original, "exactIdentity.modelSku", "PACK-75-R2");
+
+  assert.equal(original.exactIdentity.modelSku, null);
+  assert.equal(configured.exactIdentity.modelSku, "PACK-75-R2");
+  assert.equal(configured.specificationProvenance.exactIdentityModelSku.status, "estimated");
+  assert.equal(configured.specificationProvenance.exactIdentityModelSku.verificationStatus, "Unreviewed");
 });
 
 test("users can classify new entries as estimates instead of verified facts", () => {
@@ -103,18 +117,21 @@ test("cell-only and installed-system prices never substitute for complete pack p
   assert.equal(complete.conversionEstimate, 19500);
 });
 
-test("Workhorse tiers keep their IDs and nominal capacities without invented specifications", () => {
+test("Workhorse tiers keep their IDs and nominal capacities with estimated spreadsheet specifications", () => {
   const packages = batteries.filter((item) => item.workhorseTier);
   assert.deepEqual(packages.map((item) => [item.id, item.capacity]), [
     ["workhorse-50kwh", 50],
     ["workhorse-60kwh", 60],
     ["workhorse-80kwh", 80],
   ]);
-  assert.ok(packages.every((item) => item.chemistry === null
-    && item.usableCapacityKWh === null
-    && item.weightLb === null
-    && item.packSpecificEnergyWhKg === null
-    && Object.values(item.dimensions).every((value) => value === null)
+  assert.ok(packages.every((item) => item.chemistry === "NMC"
+    && item.specificationProvenance.chemistry.status === "estimated"
+    && Number.isFinite(item.usableCapacityKWh)
+    && item.specificationProvenance.usableCapacityKWh.status === "estimated"
+    && Number.isFinite(item.weightLb)
+    && item.specificationProvenance.packWeightLb.status === "estimated"
+    && Object.values(item.dimensions).every(Number.isFinite)
+    && Object.values(item.specificationProvenance).some((entry) => entry.status === "estimated")
     && item.costs.completePackPrice === null));
 });
 
@@ -147,14 +164,25 @@ test("Workhorse comparison estimates range only with explicit usable capacity an
 
 test("package mass uses only an entered weight or explicit pack-specific-energy assumption", () => {
   const base = batteries.find((item) => item.id === "workhorse-50kwh");
-  assert.deepEqual(getBatteryWeightEstimateLb(base), { weightLb: null, basis: "unknown" });
-  const enteredAssumption = { ...base, packSpecificEnergyWhKg: 150 };
+  assert.deepEqual(getBatteryWeightEstimateLb(base), {
+    weightLb: 700,
+    basis: "estimated pack weight (not independently verified)",
+  });
+  const enteredAssumption = {
+    ...base,
+    weightLb: null,
+    packSpecificEnergyWhKg: 150,
+    specificationProvenance: {
+      ...base.specificationProvenance,
+      packWeightLb: { status: "unknown", notes: null },
+    },
+  };
   const estimate = getBatteryWeightEstimateLb(enteredAssumption);
   assert.equal(estimate.weightLb, 734.9);
   assert.match(estimate.basis, /user-entered/);
   assert.deepEqual(getBatteryWeightEstimateLb({ ...enteredAssumption, weightLb: 900 }), {
     weightLb: 900,
-    basis: "entered pack weight",
+    basis: "entered pack weight (not independently verified)",
   });
 });
 
@@ -188,7 +216,8 @@ test("known dimension and mass-budget exceedances block reference-package select
 test("engineer weight override requires complete attribution and HTTPS evidence", () => {
   const base = batteries.find((item) => item.id === "workhorse-80kwh");
   const incomplete = updateMeasurementOverride(base, "packWeightLb", 1200);
-  assert.equal(incomplete.weightLb, null);
+  assert.equal(incomplete.weightLb, 1125);
+  assert.equal(incomplete.specificationProvenance.packWeightLb.status, "estimated");
   assert.ok(validateBatteryConfiguration(incomplete).some((error) => error.includes("engineer name")));
 
   const details = {
@@ -207,7 +236,7 @@ test("engineer weight override requires complete attribution and HTTPS evidence"
   assert.deepEqual(validateBatteryConfiguration(documented), []);
 
   const invalid = updateMeasurementOverride(documented, "evidenceUrl", "http://example.test/evidence");
-  assert.equal(invalid.weightLb, null);
+  assert.equal(invalid.weightLb, 1125);
   assert.ok(validateBatteryConfiguration(invalid).some((error) => error.includes("HTTPS evidence URL")));
 
   const measuredBase = {
