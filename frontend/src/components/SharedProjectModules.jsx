@@ -120,7 +120,9 @@ export default function SharedProjectModules({ project, onNavigate }) {
       )}
       {moduleId === "cad-workspace" && (
         <CadPreparationWorkspace
+          key={selectedProject.revisionId || selectedProject.revision}
           configuration={moduleConfiguration}
+          initialWeightBalanceInputs={selectedProject.weightBalanceInputs}
           onReviewEvidence={(requirementId) => onNavigate?.("evidence", requirementId)}
         />
       )}

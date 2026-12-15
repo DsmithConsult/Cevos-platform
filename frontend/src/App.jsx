@@ -344,6 +344,9 @@ export default function App() {
             liveCadConfiguration ? (
               <CadPreparationWorkspace
                 configuration={liveCadConfiguration}
+                weightBalanceInputs={build.weightBalanceInputs}
+                weightBalanceEstimate={build.weightBalanceEstimate}
+                onPlacementChange={build.updateCadPlacement}
                 onReviewEvidence={() => navigateToStage("evidence")}
                 onEditManualInputs={() => navigateToStage("compatibility")}
               />

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import CadPreparationWorkspace from "./CadPreparationWorkspace";
+import useBuildConfiguration from "../hooks/useBuildConfiguration";
 
 afterEach(cleanup);
 
@@ -82,6 +83,94 @@ const configuration = {
     nextDataNeeded: ["Donor-specific internal geometry and mounting datums"],
   },
 };
+
+const weightInputs = {
+  vehicleWeightLb: "4000", frontAxleWeightLb: "2400", wheelbaseIn: "120",
+  removedDrivetrainWeightLb: "500", removedDrivetrainPositionIn: "20",
+  batteryWeightLb: "900", batteryPositionIn: "60", motorWeightLb: "200", motorPositionIn: "20",
+  grossVehicleWeightRatingLb: "5000",
+};
+
+test("telemetry responds to longitudinal placement and flags unverified inputs", () => {
+  render(<CadPreparationWorkspace configuration={configuration} initialWeightBalanceInputs={weightInputs} />);
+  const telemetry = within(screen.getByRole("region", { name: "Axle Load & Weight Distribution Telemetry" }));
+  expect(telemetry.getByText("Unverified planning inputs")).toBeTruthy();
+  expect(telemetry.getByText("2,600 lb / 2,000 lb")).toBeTruthy();
+  expect(telemetry.getByText("56.5% / 43.5%")).toBeTruthy();
+  expect(telemetry.getByText("400 lb")).toBeTruthy();
+  fireEvent.change(screen.getByRole("slider", { name: "Battery X offset (mm)" }), { target: { value: "250" } });
+  expect(telemetry.getByText("2,674 lb / 1,926 lb")).toBeTruthy();
+  fireEvent.change(screen.getByRole("slider", { name: "Motor X offset (mm)" }), { target: { value: "-250" } });
+  expect(telemetry.getByText("2,657 lb / 1,943 lb")).toBeTruthy();
+  fireEvent.change(screen.getByRole("slider", { name: "Motor Y offset (mm)" }), { target: { value: "100" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Battery Z offset (mm)" }), { target: { value: "100" } });
+  expect(telemetry.getByText("2,657 lb / 1,943 lb")).toBeTruthy();
+  expect(telemetry.getByText("400 lb")).toBeTruthy();
+});
+
+test("build placement survives CAD remount and saved project reload", async () => {
+  const vehicle = { id: "test-car", make: "Test", model: "Car", year: 2020 };
+  const save = vi.fn((project) => ({ ...project, id: "saved", projectUid: "saved", revision: 1 }));
+  const { result } = renderHook(() => useBuildConfiguration({ allVehicles: [vehicle], catalogVehicles: [vehicle], onSave: save }));
+  act(() => result.current.selectVehicle(vehicle));
+  act(() => {
+    result.current.setSelectedBattery(result.current.batteries[0]);
+    result.current.setSelectedMotor(result.current.motors[0]);
+    Object.entries(weightInputs).forEach(([field, value]) => result.current.updateWeightBalanceInput(field, value));
+    result.current.updateCadPlacement("battery", "x", 254);
+    result.current.updateCadPlacement("motor", "z", 100);
+  });
+  const renderWorkspace = () => <CadPreparationWorkspace configuration={configuration}
+    weightBalanceInputs={result.current.weightBalanceInputs}
+    weightBalanceEstimate={result.current.weightBalanceEstimate}
+    onPlacementChange={result.current.updateCadPlacement} />;
+  const first = render(renderWorkspace());
+  expect(screen.getByRole("slider", { name: "Battery X offset (mm)" }).value).toBe("254");
+  first.unmount();
+  render(renderWorkspace());
+  expect(screen.getByRole("slider", { name: "Motor Z offset (mm)" }).value).toBe("100");
+  await act(async () => { await result.current.saveBuild(); });
+  expect(save).toHaveBeenCalledOnce();
+  const saved = save.mock.calls[0][0];
+  expect(saved.weightBalanceInputs.batteryPositionIn).toBe(50);
+  act(() => result.current.resetProjectForm());
+  expect(result.current.cadPlacementOffsets.battery.xMm).toBe(0);
+  act(() => result.current.loadBuild({ ...saved, id: "saved", projectUid: "saved", revision: 1 }));
+  expect(result.current.cadPlacementOffsets.battery.xMm).toBe(254);
+  expect(result.current.cadPlacementOffsets.motor.zMm).toBe(100);
+  expect(result.current.weightBalanceInputs.batteryPositionIn).toBe(50);
+});
+
+test("slider changes update build telemetry and survive leaving the CAD stage", () => {
+  function BuildHarness() {
+    const [showCad, setShowCad] = React.useState(true);
+    const build = useBuildConfiguration({ allVehicles: [], catalogVehicles: [], onSave: vi.fn() });
+    return <>
+      <button type="button" onClick={() => setShowCad(!showCad)}>Toggle CAD</button>
+      <button type="button" onClick={() => Object.entries(weightInputs).forEach(([field, value]) => build.updateWeightBalanceInput(field, value))}>Enter weights</button>
+      {showCad && <CadPreparationWorkspace configuration={configuration}
+        weightBalanceInputs={build.weightBalanceInputs}
+        weightBalanceEstimate={build.weightBalanceEstimate}
+        onPlacementChange={build.updateCadPlacement} />}
+    </>;
+  }
+  render(<BuildHarness />);
+  fireEvent.click(screen.getByRole("button", { name: "Enter weights" }));
+  fireEvent.change(screen.getByRole("slider", { name: "Battery X offset (mm)" }), { target: { value: "250" } });
+  expect(screen.getByText("2,674 lb / 1,926 lb")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Toggle CAD" }));
+  fireEvent.click(screen.getByRole("button", { name: "Toggle CAD" }));
+  expect(screen.getByRole("slider", { name: "Battery X offset (mm)" }).value).toBe("250");
+  expect(screen.getByText("2,674 lb / 1,926 lb")).toBeTruthy();
+});
+
+test("telemetry reports incomplete and invalid inputs without fabricated results", () => {
+  const { unmount } = render(<CadPreparationWorkspace configuration={configuration} />);
+  expect(screen.getByText(/Inputs needed:.*Vehicle curb weight/)).toBeTruthy();
+  unmount();
+  render(<CadPreparationWorkspace configuration={configuration} initialWeightBalanceInputs={{ ...weightInputs, batteryPositionIn: "121" }} />);
+  expect(screen.getByText(/Invalid inputs: Battery position must be between/)).toBeTruthy();
+});
 
 test("shows the manual measurement priority banner and links back to inputs", () => {
   const onEditManualInputs = vi.fn();

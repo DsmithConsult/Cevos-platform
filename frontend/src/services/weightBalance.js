@@ -27,6 +27,31 @@ const parseNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+export const getCadPlacementOffsets = (inputs) => Object.fromEntries(
+  ["battery", "motor"].map((part) => [part, Object.fromEntries(
+    ["xMm", "yMm", "zMm"].map((axis) => [axis, parseNumber(inputs?.cadPlacementOffsets?.[part]?.[axis]) ?? 0])
+  )])
+);
+
+export const updateCadPlacementOffset = (inputs, part, axis, value) => {
+  if (!["battery", "motor"].includes(part) || !["x", "y", "z"].includes(axis)) return inputs;
+  const nextValue = parseNumber(value);
+  if (nextValue === null) return inputs;
+  const offsets = getCadPlacementOffsets(inputs);
+  const axisKey = `${axis}Mm`;
+  const previousValue = offsets[part][axisKey];
+  const positionKey = `${part}PositionIn`;
+  const position = parseNumber(inputs?.[positionKey]);
+  offsets[part][axisKey] = nextValue;
+  return {
+    ...inputs,
+    cadPlacementOffsets: offsets,
+    ...(axis === "x" && position !== null
+      ? { [positionKey]: position - (nextValue - previousValue) / 25.4 }
+      : {}),
+  };
+};
+
 export const getWeightBalanceEstimate = (inputs) => {
   const values = Object.fromEntries(
     Object.keys(FIELD_LABELS).map((field) => [field, parseNumber(inputs?.[field])])
@@ -179,6 +204,10 @@ export const EMPTY_WEIGHT_BALANCE_INPUTS = Object.freeze({
   motorWeightLb: "",
   motorWeightSourceUrl: "",
   motorPositionIn: "",
+  cadPlacementOffsets: Object.freeze({
+    battery: Object.freeze({ xMm: 0, yMm: 0, zMm: 0 }),
+    motor: Object.freeze({ xMm: 0, yMm: 0, zMm: 0 }),
+  }),
   occupantsCargoWeightLb: "",
   occupantsCargoPositionIn: "",
   additionalComponents: [],

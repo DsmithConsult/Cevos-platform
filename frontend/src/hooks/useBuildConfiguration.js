@@ -7,7 +7,9 @@ import {
 } from "../services/compatibility";
 import {
   EMPTY_WEIGHT_BALANCE_INPUTS,
+  getCadPlacementOffsets,
   getWeightBalanceEstimate,
+  updateCadPlacementOffset,
 } from "../services/weightBalance";
 import { getVerifiedComponentWeightLb } from "../services/componentData";
 import {
@@ -298,6 +300,9 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
   };
   const updateWeightBalanceInput = (field, value) => {
     setWeightBalanceInputs((current) => ({ ...current, [field]: value }));
+  };
+  const updateCadPlacement = (part, axis, value) => {
+    setWeightBalanceInputs((current) => updateCadPlacementOffset(current, part, axis, value));
   };
   const updateRangeInput = (field, value) => {
     setRangeInputs((current) => ({ ...current, [field]: value }));
@@ -891,5 +896,5 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     doc.save("CEVOS-Conversion-Report.pdf");
   };
 
-  return { selectedVehicle, selectedBattery, selectedMotor, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
+  return { selectedVehicle, selectedBattery, selectedMotor, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, cadPlacementOffsets: getCadPlacementOffsets(weightBalanceInputs), updateCadPlacement, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getWeightBalanceEstimate } from "./weightBalance.js";
+import { getWeightBalanceEstimate, updateCadPlacementOffset } from "./weightBalance.js";
 
 const completeInputs = {
   vehicleWeightLb: "4000",
@@ -13,6 +13,23 @@ const completeInputs = {
   motorWeightLb: "200",
   motorPositionIn: "20",
 };
+
+test("CAD longitudinal offsets shift axle loads without changing total weight", () => {
+  const baseline = getWeightBalanceEstimate(completeInputs);
+  const shifted = updateCadPlacementOffset(completeInputs, "battery", "x", 254);
+  const result = getWeightBalanceEstimate(shifted);
+  assert.equal(shifted.batteryPositionIn, 50);
+  assert.equal(result.frontAxleLoadLb - baseline.frontAxleLoadLb, 75);
+  assert.equal(result.rearAxleLoadLb - baseline.rearAxleLoadLb, -75);
+  assert.equal(result.estimatedVehicleWeightLb, baseline.estimatedVehicleWeightLb);
+  const returned = updateCadPlacementOffset(shifted, "battery", "x", 0);
+  assert.equal(returned.batteryPositionIn, 60);
+  const motor = updateCadPlacementOffset(returned, "motor", "x", -254);
+  assert.equal(motor.motorPositionIn, 30);
+  assert.ok(Math.abs(getWeightBalanceEstimate(motor).rearAxleLoadLb - baseline.rearAxleLoadLb - 200 / 12) < 1e-9);
+  assert.equal(updateCadPlacementOffset(motor, "motor", "y", 100).motorPositionIn, 30);
+  assert.equal(updateCadPlacementOffset({ ...completeInputs, batteryPositionIn: "" }, "battery", "x", 100).batteryPositionIn, "");
+});
 
 test("calculates static axle loads from removed and added component positions", () => {
   const result = getWeightBalanceEstimate(completeInputs);

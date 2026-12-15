@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import CadPackagingViewport from "./CadPackagingViewport";
+import { getCadPlacementOffsets, getWeightBalanceEstimate, updateCadPlacementOffset } from "../services/weightBalance";
 
 const formatValue = (value, unit = "") => (
   Number.isFinite(value) ? `${value} ${unit}`.trim() : "Not provided"
@@ -175,9 +176,14 @@ function dimensionRows(dimensions, provenance = {}) {
   ]);
 }
 
-export default function CadPreparationWorkspace({ configuration, onReviewEvidence, onEditManualInputs }) {
-  const [batteryOffset, setBatteryOffset] = useState({ x: 0, y: 0, z: 0 });
-  const [motorOffset, setMotorOffset] = useState({ x: 0, y: 0, z: 0 });
+export default function CadPreparationWorkspace({ configuration, onReviewEvidence, onEditManualInputs, weightBalanceInputs, initialWeightBalanceInputs, weightBalanceEstimate, onPlacementChange }) {
+  const [localInputs, setLocalInputs] = useState(() => initialWeightBalanceInputs ?? {});
+  const inputs = weightBalanceInputs ?? localInputs;
+  const estimate = weightBalanceEstimate ?? getWeightBalanceEstimate(inputs);
+  const offsets = getCadPlacementOffsets(inputs);
+  const toViewportOffset = ({ xMm, yMm, zMm }) => ({ x: xMm, y: yMm, z: zMm });
+  const batteryOffset = toViewportOffset(offsets.battery);
+  const motorOffset = toViewportOffset(offsets.motor);
   const packaging = configuration.packagingInputs ?? {};
   const battery = configuration.components?.battery ?? {};
   const motor = configuration.components?.motor ?? {};
@@ -220,8 +226,8 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
   };
 
   const handlePlacementChange = (part, axis, value) => {
-    if (part === "battery") setBatteryOffset((current) => ({ ...current, [axis]: value }));
-    if (part === "motor") setMotorOffset((current) => ({ ...current, [axis]: value }));
+    if (onPlacementChange) onPlacementChange(part, axis, value);
+    else setLocalInputs((current) => updateCadPlacementOffset(current, part, axis, value));
   };
 
   const handleExport = (format) => {
@@ -295,6 +301,23 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
         motorOffset={motorOffset}
         onPlacementChange={handlePlacementChange}
       />
+
+      <section className="cad-axle-telemetry" aria-labelledby="cad-axle-heading">
+        <header>
+          <h4 id="cad-axle-heading">Axle Load &amp; Weight Distribution Telemetry</h4>
+          <strong className="cad-viewport-badge cad-viewport-badge-planning">Unverified planning inputs</strong>
+        </header>
+        <p>Scale weights and wheelbase are user inputs, not independently verified. Positive X moves toward the front; Y and Z do not affect this static two-axle estimate. Entered component positions describe the current slider placement.</p>
+        {estimate.status === "calculated" ? (
+          <dl>
+            <div><dt>Front / Rear Weight Split</dt><dd>{estimate.frontAxlePercent.toFixed(1)}% / {estimate.rearAxlePercent.toFixed(1)}%</dd></div>
+            <div><dt>Estimated Front / Rear Axle Loads</dt><dd>{Math.round(estimate.frontAxleLoadLb).toLocaleString()} lb / {Math.round(estimate.rearAxleLoadLb).toLocaleString()} lb</dd></div>
+            <div><dt>GVWR Margin</dt><dd>{estimate.grossVehicleWeightRating ? `${Math.round(estimate.grossVehicleWeightRating.differenceLb).toLocaleString()} lb` : "Not provided"}</dd></div>
+          </dl>
+        ) : (
+          <p>{estimate.status === "invalid" ? `Invalid inputs: ${estimate.errors.join(" ")}` : `Inputs needed: ${(estimate.missing ?? []).join(", ")}`}</p>
+        )}
+      </section>
 
       <section className="cad-live-clearance" aria-label="Live packaging clearance margins">
         <h4>Live Clearance Margins</h4>

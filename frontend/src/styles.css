@@ -4038,6 +4038,27 @@ button {
   margin: 0;
 }
 
+.cad-axle-telemetry {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  margin: 16px 0;
+  padding: 14px;
+}
+
+.cad-axle-telemetry header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+}
+
+.cad-axle-telemetry h4 { margin: 0; }
+.cad-axle-telemetry p { color: var(--text-muted); font-size: 0.85rem; }
+.cad-axle-telemetry dl { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 12px 0 0; }
+.cad-axle-telemetry dt { color: var(--text-muted); font-size: 0.82rem; }
+.cad-axle-telemetry dd { font-weight: 700; margin: 4px 0 0; }
+
 .cad-live-clearance span {
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
