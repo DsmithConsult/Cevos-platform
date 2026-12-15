@@ -1136,6 +1136,290 @@ button {
   margin: 12px 0;
 }
 
+.component-select-button {
+  display: block;
+  width: 100%;
+  background: var(--background-deep);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.component-select-button.is-selected {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: var(--accent-blue);
+  color: #bae6fd;
+}
+
+.catalog-page,
+.bom-workspace,
+.task-execution-workspace,
+.engineering-traceability,
+.procurement-workspace {
+  background: var(--background-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  min-width: 0;
+  padding: 20px;
+}
+
+.catalog-reference,
+.vehicle-search-panel,
+.vehicle-library,
+.traceability-workspace,
+.bom-workspace-summary,
+.bom-workspace-controls,
+.task-execution-summary,
+.task-execution-controls,
+.task-execution-add,
+.procurement-controls,
+.procurement-summary {
+  margin-top: 16px;
+}
+
+.vehicle-search-panel,
+.vehicle-library,
+.bom-workspace-summary,
+.bom-workspace-controls,
+.task-execution-controls,
+.task-execution-add,
+.procurement-controls,
+.procurement-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.vehicle-search-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.vehicle-search-panel input {
+  margin: 0;
+  max-width: 560px;
+}
+
+.vehicle-grid,
+.bom-workspace-summary,
+.task-execution-summary,
+.procurement-summary,
+.supplier-grid,
+.quote-grid,
+.traceability-coverage-grid,
+.traceability-gap-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.vehicle-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.vehicle-card,
+.supplier-card,
+.quote-card,
+.task-execution-record,
+.bom-line-item,
+.traceability-coverage-card,
+.traceability-gap-grid > div,
+.traceability-record,
+.traceability-editor,
+.procurement-summary article,
+.task-execution-summary article,
+.bom-workspace-summary article {
+  background: var(--background-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  min-width: 0;
+  padding: 14px;
+}
+
+.vehicle-card {
+  display: grid;
+  gap: 10px;
+}
+
+.vehicle-card h3,
+.vehicle-card p {
+  margin: 0;
+}
+
+.bom-workspace-header,
+.task-execution-header,
+.procurement-header,
+.traceability-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.bom-workspace-header h2,
+.task-execution-header h2,
+.procurement-header h2,
+.traceability-header h2 {
+  margin: 0;
+}
+
+.bom-workspace-header button,
+.task-execution-header button,
+.procurement-header button,
+.traceability-header button,
+.bom-line-footer button,
+.bom-workspace-actions button,
+.task-execution-actions button,
+.procurement-actions button {
+  margin: 0;
+  width: auto;
+}
+
+.bom-workspace-controls,
+.task-execution-controls,
+.procurement-controls,
+.traceability-workspace-controls {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.bom-workspace-controls label,
+.task-execution-controls label,
+.task-execution-add label,
+.procurement-controls label,
+.procurement-fields label,
+.traceability-workspace-controls label,
+.bom-line-fields label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.bom-workspace-controls input,
+.bom-workspace-controls select,
+.task-execution-controls input,
+.task-execution-controls select,
+.task-execution-add input,
+.task-execution-add select,
+.procurement-controls input,
+.procurement-controls select,
+.traceability-workspace-controls input,
+.traceability-workspace-controls select,
+.bom-line-fields input,
+.bom-line-fields select,
+.bom-line-fields textarea,
+.procurement-fields input,
+.procurement-fields select,
+.procurement-fields textarea {
+  margin: 0;
+}
+
+.bom-workspace-summary,
+.task-execution-summary,
+.procurement-summary {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.bom-workspace-summary article,
+.task-execution-summary article,
+.procurement-summary article {
+  display: grid;
+  gap: 5px;
+}
+
+.bom-workspace-summary article span,
+.task-execution-summary article span,
+.procurement-summary article span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.bom-workspace-list,
+.task-execution-list,
+.supplier-grid,
+.quote-grid {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.bom-workspace-list,
+.task-execution-list,
+.supplier-grid,
+.quote-grid {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.bom-line-item header,
+.bom-line-footer,
+.task-execution-record header,
+.supplier-card header,
+.quote-card header,
+.quote-card footer,
+.procurement-actions,
+.bom-workspace-actions,
+.task-execution-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.bom-line-item header,
+.task-execution-record header,
+.supplier-card header,
+.quote-card header {
+  margin-bottom: 12px;
+}
+
+.bom-line-fields,
+.task-execution-fields,
+.procurement-fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.bom-line-footer,
+.bom-workspace-actions,
+.task-execution-actions,
+.procurement-actions {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+.bom-line-priority,
+.task-required-label,
+.task-priority,
+.supplier-status,
+.quote-status {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  width: fit-content;
+}
+
+.traceability-coverage-card,
+.traceability-gap-grid > div,
+.traceability-record,
+.traceability-editor {
+  border-radius: 6px;
+}
+
+.traceability-workspace-controls,
+.bom-workspace-controls,
+.task-execution-controls,
+.task-execution-add,
+.procurement-controls {
+  align-items: end;
+}
+
+.traceability-workspace-controls input,
+.traceability-workspace-controls select {
+  margin: 0;
+}
+
 .results,
 .catalog-page,
 .import-panel {

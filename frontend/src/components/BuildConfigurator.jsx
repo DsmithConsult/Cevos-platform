@@ -45,7 +45,13 @@ export default function BuildConfigurator({
           onSelectPackage={build.setSelectedBattery}
         />
         <h2>Select Battery</h2>
-        {build.batteries.map((battery) => <button key={battery.id} onClick={() => build.setSelectedBattery(battery)} style={{ display: "block", backgroundColor: build.selectedBattery?.id === battery.id ? "#dbeafe" : "#fff" }}>{battery.name}</button>)}
+        {build.batteries.map((battery) => <button
+          key={battery.id}
+          type="button"
+          className={build.selectedBattery?.id === battery.id ? "component-select-button is-selected" : "component-select-button"}
+          aria-pressed={build.selectedBattery?.id === battery.id}
+          onClick={() => build.setSelectedBattery(battery)}
+        >{battery.name}</button>)}
         {build.selectedBattery && (
           <BatteryConfiguration
             battery={build.selectedBattery}
@@ -57,7 +63,13 @@ export default function BuildConfigurator({
           />
         )}
         <h2>Select Motor</h2>
-        {build.motors.map((motor) => <button key={motor.id} onClick={() => build.setSelectedMotor(motor)} style={{ display: "block", backgroundColor: build.selectedMotor?.id === motor.id ? "#dbeafe" : "#fff" }}>{motor.name}</button>)}
+        {build.motors.map((motor) => <button
+          key={motor.id}
+          type="button"
+          className={build.selectedMotor?.id === motor.id ? "component-select-button is-selected" : "component-select-button"}
+          aria-pressed={build.selectedMotor?.id === motor.id}
+          onClick={() => build.setSelectedMotor(motor)}
+        >{motor.name}</button>)}
         {build.selectedMotor && (
           <MotorConfiguration
             motor={build.selectedMotor}
