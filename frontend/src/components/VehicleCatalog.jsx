@@ -21,8 +21,10 @@ export default function VehicleCatalog({ filteredVehicles, catalogSource, search
         <div className="vehicle-grid">
       {filteredVehicles.map((vehicle) => (
         <div className="vehicle-card" key={`${vehicle.make}-${vehicle.model}-${vehicle.id || vehicle.year}`}>
-          <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
-          <button onClick={() => onSelectVehicle(vehicle)}>Select Vehicle</button>
+          <h3>{vehicle.year} {vehicle.make} {vehicle.model}{vehicle.legacyApiId == null && vehicle.trim ? ` ${vehicle.trim}` : ""}</h3>
+          {vehicle.vehicleType === "OEM EV benchmark reference"
+            ? <p>OEM EV benchmark reference, not a conversion donor</p>
+            : <button onClick={() => onSelectVehicle(vehicle)}>Select Vehicle</button>}
         </div>
       ))}
         </div>

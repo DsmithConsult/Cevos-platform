@@ -20,6 +20,7 @@ import useBuildConfiguration from "./hooks/useBuildConfiguration";
 import useProjectManagement from "./hooks/useProjectManagement";
 import { buildSharedProjectConfiguration, getSharedModuleConfiguration, loadProjectRevision } from "./services/projectConfiguration";
 import CadPreparationWorkspace from "./components/CadPreparationWorkspace";
+import PerformanceSimulatorWorkspace from "./components/PerformanceSimulatorWorkspace";
 import "./styles.css";
 
 const SharedProjectModules = React.lazy(() => import("./components/SharedProjectModules"));
@@ -35,6 +36,7 @@ const WORKFLOW_STAGES = [
   { id: "bom", label: "Line-Item BOM" },
   { id: "procurement", label: "Suppliers & Quotes" },
   { id: "analysis", label: "Cost & Range Analysis" },
+  { id: "performance", label: "Performance Simulator" },
   { id: "report", label: "Report Generation" },
 ];
 
@@ -422,6 +424,15 @@ export default function App() {
 
           {build.selectedVehicle && activeStage === "analysis" && (
             <BuildConfigurator build={build} stage="analysis" />
+          )}
+
+          {build.selectedVehicle && activeStage === "performance" && (
+            <PerformanceSimulatorWorkspace
+              vehicle={build.selectedVehicle}
+              battery={build.selectedBattery}
+              motor={build.selectedMotor}
+              weightBalanceEstimate={build.weightBalanceEstimate}
+            />
           )}
 
           {build.selectedVehicle && activeStage === "report" && <>

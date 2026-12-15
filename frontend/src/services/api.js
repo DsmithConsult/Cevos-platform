@@ -89,6 +89,7 @@ export async function getVehicles() {
     bodyStyle: vehicle.plannerHints?.bodyStyle?.value ?? vehicle.bodyStyle,
     vehicleType: vehicle.vehicleType,
     curbWeightLbs: vehicle.curbWeightLbs,
+    payloadCapacityLbs: vehicle.specifications?.payloadCapacityLbs?.value ?? null,
     wheelbaseIn: vehicle.wheelbaseIn,
     lengthIn: vehicle.lengthIn,
     widthIn: vehicle.widthIn,

@@ -24,6 +24,7 @@ export default function ConversionCandidateRankings({ vehicles = [] }) {
 
   const rankings = useMemo(() => {
     return vehicles
+      .filter((vehicle) => vehicle.vehicleType !== "OEM EV benchmark reference")
       .map((vehicle) => {
         const catalogIndex = getConfidence(vehicle);
         const range = getRange(vehicle);

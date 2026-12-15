@@ -12,6 +12,8 @@ Specifications are individually nullable and carry `provenanceStatus`, `sourceUr
 
 The original catalogs did not record reliable sources for their values. Migrated values and planner hints therefore remain `legacy-unverified`; the migration does not add source URLs, dates, or vehicle specifications. Where legacy sources conflict, the selected compatibility value is retained and the discrepancy is noted. For example, the QX60 planner and API catalogs use different body-style labels, and its API catalog and reference file disagree on curb weight and wheelbase; the canonical record preserves the legacy planner label and documents the differences. These records are planning inputs, not evidence of fit, safety, roadworthiness, or regulatory compliance.
 
+The 43 additional variants come from the user-compiled dataset in `tools/vehicle-catalog/user-compiled-vehicles.csv`. Their values are `user-provided`, not independently verified; planning hints are explicitly unverified and do not establish range or fitment. No source URLs are implied. The 2018 Tesla Model 3 is an OEM EV benchmark, not an ICE conversion donor.
+
 ## Validate and migrate
 
 Run the local checks from the repository root:

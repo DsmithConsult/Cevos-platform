@@ -22,7 +22,7 @@ const vehicles = canonicalVehicles.map((vehicle) => {
       ?? valueOf(specifications, "bodyStyle"),
     vehicleType: valueOf(specifications, "vehicleType"),
     curbWeightLbs: valueOf(specifications, "curbWeightLbs"),
-    payloadCapacityLbs: null,
+    payloadCapacityLbs: valueOf(specifications, "payloadCapacityLbs"),
     wheelbaseIn: valueOf(specifications, "wheelbaseIn"),
     lengthIn: valueOf(specifications, "lengthIn"),
     widthIn: valueOf(specifications, "widthIn"),
@@ -43,6 +43,7 @@ const vehicles = canonicalVehicles.map((vehicle) => {
     estimatedRange: plannerHintValue(plannerHints, "estimatedRange"),
     suitabilityScore: plannerHintValue(plannerHints, "suitabilityScore"),
     specifications,
+    plannerHints,
     identityProvenance: vehicle.identityProvenance,
     migrationNotes: vehicle.migrationNotes,
   };

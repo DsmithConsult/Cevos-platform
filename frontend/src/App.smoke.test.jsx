@@ -121,8 +121,19 @@ test("CAD and packaging workflow stage follows compatibility review", () => {
     "7. Line-Item BOM",
     "8. Suppliers & Quotes",
     "9. Cost & Range Analysis",
-    "10. Report Generation",
+    "10. Performance Simulator",
+    "11. Report Generation",
   ]);
+});
+
+test("performance simulator opens from the workflow using the active build", () => {
+  render(React.createElement(App));
+  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: /Performance Simulator/ }));
+  const simulator = screen.getAllByRole("region", { name: "Performance Simulator" }).find((region) => region.classList.contains("performance-workspace"));
+  expect(within(simulator).getByText("Unverified planning projection")).toBeTruthy();
+  expect(within(simulator).getByText(/60 kWh LFP Pack/)).toBeTruthy();
+  expect(within(simulator).getByRole("img", { name: /Acceleration curve/ })).toBeTruthy();
 });
 
 test("dashboard does not present QX60 traceability coverage for another vehicle", () => {

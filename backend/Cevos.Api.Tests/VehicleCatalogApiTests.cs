@@ -14,9 +14,10 @@ public class VehicleCatalogApiTests
         using var factory = new SecurityTestHost();
         using var client = factory.CreateClient();
 
-        var vehicles = await client.GetFromJsonAsync<VehicleDto[]>("/api/vehicles");
+        var vehicles = await client.GetFromJsonAsync<VehicleDto[]>("/api/vehicles?pageSize=100");
         Assert.NotNull(vehicles);
-        Assert.Equal(Enumerable.Range(1, 20), vehicles.Select(vehicle => vehicle.Id ?? -1).Order());
+        Assert.Equal(63, vehicles.Length);
+        Assert.Equal(Enumerable.Range(1, 20), vehicles.Where(vehicle => vehicle.Id.HasValue).Select(vehicle => vehicle.Id!.Value).Order());
         Assert.Contains(vehicles, vehicle => vehicle.Id == 1
             && vehicle.CanonicalId == "infiniti-qx60-2017"
             && vehicle.Aliases.Contains("qx60"));
@@ -41,8 +42,9 @@ public class VehicleCatalogApiTests
 
         var qx60Matches = await client.GetFromJsonAsync<VehicleDto[]>("/api/vehicles?search=qx60");
         Assert.NotNull(qx60Matches);
-        Assert.Single(qx60Matches);
-        Assert.Equal(1, qx60Matches[0].Id);
+        Assert.Equal(2, qx60Matches.Length);
+        Assert.Contains(qx60Matches, vehicle => vehicle.Id == 1);
+        Assert.Contains(qx60Matches, vehicle => vehicle.CanonicalId == "infiniti-qx60-2018-base-pure");
 
         var firstPage = await client.GetFromJsonAsync<VehicleDto[]>("/api/vehicles?page=1&pageSize=5");
         var secondPage = await client.GetFromJsonAsync<VehicleDto[]>("/api/vehicles?page=2&pageSize=5");
@@ -50,7 +52,7 @@ public class VehicleCatalogApiTests
         Assert.NotNull(secondPage);
         Assert.Equal(5, firstPage.Length);
         Assert.Equal(5, secondPage.Length);
-        Assert.Empty(firstPage.Select(vehicle => vehicle.Id).Intersect(secondPage.Select(vehicle => vehicle.Id)));
+        Assert.Empty(firstPage.Select(vehicle => vehicle.CanonicalId).Intersect(secondPage.Select(vehicle => vehicle.CanonicalId)));
     }
 
     [Fact]
@@ -79,6 +81,11 @@ public class VehicleCatalogApiTests
 
         Assert.Equal(HttpStatusCode.OK, canonicalResponse.StatusCode);
         Assert.Equal(HttpStatusCode.OK, aliasResponse.StatusCode);
+        var compiled = await client.GetFromJsonAsync<VehicleDto>("/api/vehicles/canonical/ford-transit-connect-2018-xl-long-wheelbase");
+        Assert.NotNull(compiled);
+        Assert.Null(compiled.Id);
+        Assert.Equal(3622, compiled.CurbWeightLbs);
+        Assert.Equal("user-provided", compiled.Specifications["payloadCapacityLbs"].ProvenanceStatus);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/vehicles/canonical/not-found")).StatusCode);
     }
 }

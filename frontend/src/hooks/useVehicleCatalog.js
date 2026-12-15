@@ -6,7 +6,7 @@ export default function useVehicleCatalog() {
   const [catalogVehicles, setCatalogVehicles] = useState(vehicles);
   const [importedVehicles, setImportedVehicles] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [catalogSource, setCatalogSource] = useState("Reference Vehicle Catalog (20 Platforms)");
+  const [catalogSource, setCatalogSource] = useState("Reference Vehicle Catalog");
 
   useEffect(() => {
     let isActive = true;
@@ -19,7 +19,7 @@ export default function useVehicleCatalog() {
         }
       })
       .catch(() => {
-        if (isActive) setCatalogSource("Reference Vehicle Catalog (20 Platforms)");
+        if (isActive) setCatalogSource("Reference Vehicle Catalog");
       });
 
     return () => {
