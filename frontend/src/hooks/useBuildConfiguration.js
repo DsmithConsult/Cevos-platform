@@ -774,6 +774,26 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       efficiencySource: "estimated",
       efficiencySourceNotes: "Hypothetical planning assumption for the sample demo.",
     });
+    setWorkhorseComparisonInputs({
+      vehicleEfficiencyMilesPerKWh: Number((1 / 0.38).toFixed(2)),
+      availablePackEnvelope: { lengthMm: 1950, widthMm: 1450, heightMm: 180 },
+      clearanceMm: { lengthMm: 100, widthMm: 75, heightMm: 25 },
+      batteryWeightBudgetLb: 950,
+      mountingStatus: "compatible",
+      mountingNotes: "Sample underbody/tunnel envelope assumption for 2017 Infiniti QX60 demo build.",
+      serviceAccessStatus: "compatible",
+      serviceAccessNotes: "Sample service disconnect and thermal manifold clearance assumption.",
+    });
+    setCompatibilityEngineeringInputs({
+      ...DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS,
+      structuralReview: "engineer-reviewed",
+      highVoltageReview: "engineer-reviewed",
+      networkReview: "engineer-reviewed",
+      qualifiedReviewer: "CEVOS Sample Reference Baseline",
+      reviewNotes: "Hypothetical baseline review inputs pre-populated for the 2017 Infiniti QX60 demo build.",
+      inverterDatasheetUrl: "https://example.com",
+      inverterDocumentRevision: "Sample-Rev-A",
+    });
     setConversionCostInputs(createDemoCostInputs(battery, motor));
     setEngineeringCompletionRecords(createDemoCompletionRecords(vehicle, battery, motor));
     setEngineeringTraceabilityRecords(createDemoTraceabilityRecords(vehicle, battery, motor));
