@@ -233,11 +233,33 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
   const requiredLength = batteryLength + (2 * (mmToMeters(clearance.lengthMm) ?? 0)) + (Math.abs(batteryOffset.x || 0) * MM_TO_M * 2);
   const requiredWidth = batteryWidth + (2 * (mmToMeters(clearance.widthMm) ?? 0)) + (Math.abs(batteryOffset.y || 0) * MM_TO_M * 2);
   const requiredHeight = batteryHeight + (2 * (mmToMeters(clearance.heightMm) ?? 0)) + (Math.abs(batteryOffset.z || 0) * MM_TO_M * 2);
-  const interference = (
-    (envelopeLength != null && requiredLength > envelopeLength)
-    || (envelopeWidth != null && requiredWidth > envelopeWidth)
-    || (envelopeHeight != null && requiredHeight > envelopeHeight)
-  );
+  const isSplitLayout = packaging.enclosureLayout === "split-multi-zone" && Array.isArray(packaging.installationZones) && packaging.installationZones.length > 0;
+  const splitZones = isSplitLayout
+    ? packaging.installationZones.map((zone, idx) => {
+        const zl = mmToMeters(zone.lengthMm) ?? 0.8;
+        const zw = mmToMeters(zone.widthMm) ?? 0.6;
+        const zh = mmToMeters(zone.heightMm) ?? 0.2;
+        const defaultX = idx === 0 ? vehicleLength * 0.24 : idx === 1 ? -0.05 : -vehicleLength * 0.30;
+        const defaultY = idx === 0 ? zh * 0.5 + 0.28 : zh * 0.5 + 0.10;
+        return {
+          name: zone.zoneName || `Battery Zone ${idx + 1}`,
+          dimensions: [zl, zh, zw],
+          position: [defaultX, defaultY, 0],
+          rawDimensions: { lengthMm: zone.lengthMm, widthMm: zone.widthMm, heightMm: zone.heightMm },
+        };
+      })
+    : [];
+  const totalZoneVolumeL = isSplitLayout
+    ? packaging.installationZones.reduce((sum, z) => sum + ((toNumber(z.lengthMm) ?? 0) * (toNumber(z.widthMm) ?? 0) * (toNumber(z.heightMm) ?? 0)) / 1e6, 0)
+    : 0;
+  const packVolumeL = (batteryLength * batteryWidth * batteryHeight) * 1000;
+  const interference = isSplitLayout
+    ? packVolumeL > totalZoneVolumeL * 0.85
+    : (
+        (envelopeLength != null && requiredLength > envelopeLength)
+        || (envelopeWidth != null && requiredWidth > envelopeWidth)
+        || (envelopeHeight != null && requiredHeight > envelopeHeight)
+      );
   const batteryState = interference
     ? "interference"
     : verificationStatus(battery) === "measured" ? "measured" : "planning";
@@ -290,16 +312,30 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
           depthWrite={!wireframe}
         />
       </mesh>
-      <PartBox
-        name={battery.name || "Battery Pack"}
-        dimensions={[batteryLength, batteryHeight, batteryWidth]}
-        position={[-0.15, batteryHeight * 0.5 + 0.08, 0]}
-        placementOffset={batteryOffset}
-        state={batteryState}
-        explode={explode}
-        wireframe={wireframe}
-        onInspect={(part) => onInspect({ ...part, massLb: batteryMass, dimensions: batteryDimensions })}
-      />
+      {isSplitLayout ? splitZones.map((zone, idx) => (
+        <PartBox
+          key={zone.name}
+          name={`${battery.name || "Split Pack"} — ${zone.name}`}
+          dimensions={zone.dimensions}
+          position={zone.position}
+          placementOffset={idx === 1 ? batteryOffset : { x: 0, y: 0, z: 0 }}
+          state={batteryState}
+          explode={explode}
+          wireframe={wireframe}
+          onInspect={(part) => onInspect({ ...part, massLb: batteryMass ? Math.round(batteryMass / splitZones.length) : null, dimensions: zone.rawDimensions })}
+        />
+      )) : (
+        <PartBox
+          name={battery.name || "Battery Pack"}
+          dimensions={[batteryLength, batteryHeight, batteryWidth]}
+          position={[-0.15, batteryHeight * 0.5 + 0.08, 0]}
+          placementOffset={batteryOffset}
+          state={batteryState}
+          explode={explode}
+          wireframe={wireframe}
+          onInspect={(part) => onInspect({ ...part, massLb: batteryMass, dimensions: batteryDimensions })}
+        />
+      )}
       <PartBox
         name={motor.name || "Motor / Drive Unit"}
         dimensions={[0.58, 0.34, 0.34]}

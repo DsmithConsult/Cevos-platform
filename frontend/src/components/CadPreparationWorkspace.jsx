@@ -82,7 +82,14 @@ const buildStlLayout = (configuration, batteryOffset, motorOffset) => {
   const solids = [
     ["Vehicle_Envelope_Planning_Only", [0,0,vehicleHeight/2], [vehicleLength,vehicleWidth,vehicleHeight]],
     ["Available_Pack_Envelope", [-150,0,envelopeSize[2]/2], envelopeSize],
-    ["Battery_Pack", [-150+batteryOffset.x,batteryOffset.y,batterySize[2]/2+batteryOffset.z], batterySize],
+    ...(packaging.enclosureLayout === "split-multi-zone" && Array.isArray(packaging.installationZones) && packaging.installationZones.length
+      ? packaging.installationZones.map((z, idx) => {
+          const zSize = [safeNumber(z.lengthMm) ?? 800, safeNumber(z.widthMm) ?? 600, safeNumber(z.heightMm) ?? 200];
+          const xPos = idx === 0 ? vehicleLength * 0.24 : idx === 1 ? -50 + batteryOffset.x : -vehicleLength * 0.30;
+          const zPos = idx === 0 ? zSize[2] / 2 + 280 : zSize[2] / 2 + 100 + (idx === 1 ? batteryOffset.z : 0);
+          return [`Battery_Zone_${idx + 1}`, [xPos, idx === 1 ? batteryOffset.y : 0, zPos], zSize];
+        })
+      : [["Battery_Pack", [-150+batteryOffset.x,batteryOffset.y,batterySize[2]/2+batteryOffset.z], batterySize]]),
     ["Motor_Drive_Unit", [vehicleLength*0.22+motorOffset.x,motorOffset.y,motorSize[2]/2+motorOffset.z], motorSize],
     ["Inverter", [-vehicleLength*0.28,480,inverterSize[2]/2], inverterSize],
   ];
