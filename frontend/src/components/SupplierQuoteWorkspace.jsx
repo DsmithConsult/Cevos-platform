@@ -22,8 +22,10 @@ export default function SupplierQuoteWorkspace({
   onUpdateQuote,
   onAddQuote,
   onRemoveQuote,
+  onUpdateBomLine,
   onNavigate,
 }) {
+  const [appliedQuoteId, setAppliedQuoteId] = useState(null);
   const [supplierFilter, setSupplierFilter] = useState("All");
   const [onboardingFilter, setOnboardingFilter] = useState("All");
   const [quoteFilter, setQuoteFilter] = useState("All");
@@ -60,6 +62,29 @@ export default function SupplierQuoteWorkspace({
         <div className="procurement-actions">
           <button type="button" onClick={() => onAddSupplier({ name: "New supplier" })}>Add supplier</button>
           <button type="button" onClick={() => onAddQuote({ status: "Draft" })}>Add quote</button>
+          {summary.missingQuotes > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const linked = new Set(quotes.map((q) => q.bomLineId).filter(Boolean));
+                bomLines
+                  .filter((line) => line.required && !linked.has(line.id))
+                  .forEach((line, idx) => {
+                    const qty = Number(line.quantity) > 0 ? Number(line.quantity) : 1;
+                    const estTotal = Number.isFinite(Number(line.unitCost)) ? Number(line.unitCost) * qty : null;
+                    onAddQuote({
+                      bomLineId: line.id,
+                      quoteNumber: `RFQ-${quotes.length + idx + 1}`,
+                      amount: estTotal,
+                      status: "Draft",
+                      notes: `Auto-generated RFQ for ${line.description || line.category}`,
+                    });
+                  });
+              }}
+            >
+              Create quotes for {summary.missingQuotes} unquoted BOM lines
+            </button>
+          )}
         </div>
       </header>
 
@@ -295,7 +320,28 @@ export default function SupplierQuoteWorkspace({
 
                 <footer>
                   <span>BOM: {bomLineName(quote.bomLineId)}</span>
-                  <button type="button" onClick={() => onRemoveQuote(quote.id)}>Remove quote</button>
+                  <div className="procurement-actions">
+                    {onUpdateBomLine && quote.bomLineId && Number.isFinite(Number(quote.amount)) && Number(quote.amount) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetLine = bomLines.find((l) => l.id === quote.bomLineId);
+                          const qty = Number(targetLine?.quantity) > 0 ? Number(targetLine.quantity) : 1;
+                          const unitCost = Number((Number(quote.amount) / qty).toFixed(2));
+                          const supName = suppliers.find((s) => s.id === quote.supplierId)?.name;
+                          onUpdateBomLine(quote.bomLineId, {
+                            unitCost,
+                            ...(supName ? { supplier: supName } : {}),
+                            sourcingStatus: quote.status === "Approved" ? "Ordered" : "Quoted",
+                          });
+                          setAppliedQuoteId(quote.id);
+                        }}
+                      >
+                        {appliedQuoteId === quote.id ? "Applied to BOM" : "Apply price to BOM"}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onRemoveQuote(quote.id)}>Remove quote</button>
+                  </div>
                 </footer>
               </article>
             ))}

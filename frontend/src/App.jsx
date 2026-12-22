@@ -413,6 +413,7 @@ export default function App() {
               onUpdateQuote={build.updateQuote}
               onAddQuote={build.addQuote}
               onRemoveQuote={build.removeQuote}
+              onUpdateBomLine={build.updateProjectBomLine}
               onNavigate={(destination) => {
                 if (destination === "bom") setActiveStage("bom");
                 else if (destination === "tasks") setActiveStage("tasks");
