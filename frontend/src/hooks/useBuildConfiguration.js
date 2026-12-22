@@ -511,11 +511,43 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       selectedConfiguration,
       selectedMotor,
     ));
-    setWeightBalanceInputs((current) => ({
-      ...current,
-      batteryWeightLb: battery ? String(getVerifiedComponentWeightLb(battery) ?? "") : "",
-      batteryWeightSourceUrl: battery?.weightSourceUrl || "",
-    }));
+    const capacityKWh = Number(selectedConfiguration?.capacity) || 0;
+    const isLargePack = capacityKWh >= 80;
+    const presetId = isLargePack ? "3-zone-front-tunnel-rear" : "1-zone-underfloor";
+    const verifiedWeightLb = battery ? getVerifiedComponentWeightLb(battery) : null;
+    const wheelbaseIn = Number(weightBalanceInputs.wheelbaseIn) || Number(selectedVehicle?.wheelbaseIn) || 0;
+
+    setWeightBalanceInputs((current) => {
+      const base = {
+        ...current,
+        batteryInstallationPreset: presetId,
+        batteryWeightLb: verifiedWeightLb !== null ? String(verifiedWeightLb) : "",
+        batteryWeightSourceUrl: battery?.weightSourceUrl || "",
+      };
+      return isLargePack && verifiedWeightLb > 0 && wheelbaseIn > 0
+        ? applyBatteryInstallationLayout(base, presetId, verifiedWeightLb, wheelbaseIn)
+        : base;
+    });
+
+    if (isLargePack) {
+      setWorkhorseComparisonInputs((current) => ({
+        ...current,
+        enclosureLayout: "split-multi-zone",
+        installationZones: current.installationZones?.length
+          ? current.installationZones
+          : [
+              { zoneName: "Front Bay Cradle", lengthMm: 850, widthMm: 700, heightMm: 240 },
+              { zoneName: "Center Tunnel Spine", lengthMm: 1750, widthMm: 450, heightMm: 200 },
+              { zoneName: "Rear Fuel/Cargo Well", lengthMm: 1150, widthMm: 900, heightMm: 220 },
+            ],
+        batteryWeightBudgetLb: current.batteryWeightBudgetLb || 1200,
+      }));
+    } else if (selectedConfiguration) {
+      setWorkhorseComparisonInputs((current) => ({
+        ...current,
+        enclosureLayout: "single-box",
+      }));
+    }
   };
   const updateBatteryConfigurationField = (path, value) => {
     if (!selectedBattery) return;

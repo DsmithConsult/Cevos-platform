@@ -9,6 +9,7 @@ import BatteryConfiguration from "./BatteryConfiguration";
 import MotorConfiguration from "./MotorConfiguration";
 import WorkhorsePackageComparison from "./WorkhorsePackageComparison";
 import RangeCalculator from "./RangeCalculator";
+import { BATTERY_INSTALLATION_PRESETS } from "../services/weightBalance";
 import ConversionPackageGenerator from "./ConversionPackageGenerator";
 import ExecutiveSummary from "./ExecutiveSummary";
 export default function BuildConfigurator({
@@ -79,6 +80,28 @@ export default function BuildConfigurator({
             isDemoBuild={build.isDemoBuild}
           />
         )}
+        {build.selectedBattery && (
+          <div className="battery-layout-quick-select" style={{ margin: "1rem 0", padding: "0.75rem 1rem", border: "1px solid #cbd5e1", borderRadius: "6px" }}>
+            <label htmlFor="step2-battery-layout" style={{ display: "block", fontWeight: 600 }}>
+              Battery Installation Location &amp; Split Layout
+              <select
+                id="step2-battery-layout"
+                value={build.weightBalanceInputs.batteryInstallationPreset || "1-zone-underfloor"}
+                onChange={(event) => build.applyBatteryLayoutPreset(event.target.value)}
+                style={{ display: "block", marginTop: "0.35rem", width: "100%", maxWidth: "420px" }}
+              >
+                {Object.values(BATTERY_INSTALLATION_PRESETS).map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              Packs 80 kWh and larger automatically default to a 3-zone split enclosure (Front Bay Cradle + Center Tunnel + Rear Well) so multi-zone volume is evaluated instead of a single rectangular box.
+            </small>
+          </div>
+        )}
         <ConversionPackageGenerator
           selectedVehicle={build.selectedVehicle}
           selectedBattery={build.selectedBattery}
@@ -111,7 +134,7 @@ export default function BuildConfigurator({
         <EngineeringValidation assessment={assessment} recommendedActions={recommendations} />
         {compatibilityContent}
         <EngineeringRecommendations recommendations={recommendations} />
-        <details>
+        <details open>
           <summary>Weight-balance inputs and estimate</summary>
           <WeightBalanceAnalysis inputs={build.weightBalanceInputs} onChange={build.updateWeightBalanceInput} onSelectLayoutPreset={build.applyBatteryLayoutPreset} estimate={build.weightBalanceEstimate} battery={build.selectedBattery} motor={build.selectedMotor} />
         </details>
