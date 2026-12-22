@@ -189,6 +189,57 @@ export const getWeightBalanceEstimate = (inputs) => {
   };
 };
 
+export const BATTERY_INSTALLATION_PRESETS = Object.freeze({
+  "1-zone-underfloor": {
+    id: "1-zone-underfloor",
+    label: "1-Zone Underfloor Single Pack",
+    enclosureLayout: "single-box",
+    zones: [{ name: "Underfloor Pack", share: 1.0, wheelbaseRatio: 0.52 }],
+  },
+  "2-zone-tunnel-rear": {
+    id: "2-zone-tunnel-rear",
+    label: "2-Zone Tunnel + Rear Cargo Well",
+    enclosureLayout: "split-multi-zone",
+    zones: [
+      { name: "Tunnel Spine Pack", share: 0.45, wheelbaseRatio: 0.50 },
+      { name: "Rear Cargo Well Pack", share: 0.55, wheelbaseRatio: 0.88 },
+    ],
+  },
+  "3-zone-front-tunnel-rear": {
+    id: "3-zone-front-tunnel-rear",
+    label: "3-Zone Front Cradle + Tunnel + Rear Well",
+    enclosureLayout: "split-multi-zone",
+    zones: [
+      { name: "Front Bay Cradle Pack", share: 0.25, wheelbaseRatio: 0.14 },
+      { name: "Center Tunnel Pack", share: 0.40, wheelbaseRatio: 0.52 },
+      { name: "Rear Cargo Well Pack", share: 0.35, wheelbaseRatio: 0.88 },
+    ],
+  },
+});
+
+export const applyBatteryInstallationLayout = (inputs, presetId, totalBatteryWeightLb, wheelbaseIn) => {
+  const preset = BATTERY_INSTALLATION_PRESETS[presetId];
+  const weight = parseNumber(totalBatteryWeightLb);
+  const wbIn = parseNumber(wheelbaseIn);
+  if (!preset || weight === null || weight <= 0 || wbIn === null || wbIn <= 0) return inputs;
+  const [primaryZone, ...secondaryZones] = preset.zones;
+  const preservedComponents = (Array.isArray(inputs?.additionalComponents) ? inputs.additionalComponents : [])
+    .filter((c) => !String(c?.name || "").toLowerCase().includes("pack"));
+  const splitComponents = secondaryZones.map((zone) => ({
+    name: zone.name,
+    weightLb: Number((weight * zone.share).toFixed(1)),
+    positionIn: Number((wbIn * zone.wheelbaseRatio).toFixed(1)),
+    direction: "added",
+  }));
+  return {
+    ...inputs,
+    batteryInstallationPreset: preset.id,
+    batteryWeightLb: Number((weight * primaryZone.share).toFixed(1)),
+    batteryPositionIn: Number((wbIn * primaryZone.wheelbaseRatio).toFixed(1)),
+    additionalComponents: [...preservedComponents, ...splitComponents],
+  };
+};
+
 export const EMPTY_WEIGHT_BALANCE_INPUTS = Object.freeze({
   vehicleWeightLb: "",
   frontAxleWeightLb: "",

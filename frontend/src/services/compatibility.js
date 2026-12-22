@@ -48,7 +48,34 @@ const parseNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const checkPackEnvelope = (battery, envelope) => {
+const checkPackEnvelope = (battery, envelope, packagingInputs = {}) => {
+  if (packagingInputs?.enclosureLayout === "split-multi-zone") {
+    const zones = Array.isArray(packagingInputs.installationZones) ? packagingInputs.installationZones : [];
+    const zoneVolumeL = zones.reduce((sum, z) => {
+      const l = parseNumber(z?.lengthMm), w = parseNumber(z?.widthMm), h = parseNumber(z?.heightMm);
+      return sum + (l > 0 && w > 0 && h > 0 ? (l * w * h) / 1e6 : 0);
+    }, 0);
+    const pack = battery?.dimensions || {};
+    const pl = parseNumber(pack.lengthMm), pw = parseNumber(pack.widthMm), ph = parseNumber(pack.heightMm);
+    const packVolumeL = pl > 0 && pw > 0 && ph > 0 ? (pl * pw * ph) / 1e6 : null;
+    const effectiveVolumeL = zoneVolumeL * 0.85;
+    if (zoneVolumeL <= 0) {
+      return {
+        status: "unknown",
+        explanation: "Multi-zone split enclosure selected, but zone dimensions are missing.",
+      };
+    }
+    if (packVolumeL !== null && packVolumeL > effectiveVolumeL) {
+      return {
+        status: "exceeds-envelope",
+        explanation: `Battery pack volume (${packVolumeL.toFixed(1)} L) exceeds net multi-zone split enclosure volume (${effectiveVolumeL.toFixed(1)} L across ${zones.length} zones at 85% packing efficiency).`,
+      };
+    }
+    return {
+      status: "fits-split-envelope",
+      explanation: `Multi-zone split enclosure (${zones.length} zones, ${effectiveVolumeL.toFixed(1)} L net usable volume) accommodates the pack; custom sub-enclosures, HV interconnects, and crash-zone mounting require engineering review.`,
+    };
+  }
   const pack = battery?.dimensions || {};
   const available = envelope || {};
   const values = ["lengthMm", "widthMm", "heightMm"];
@@ -174,7 +201,7 @@ export const getCompatibilityAssessment = (
     };
   }
 
-  const envelope = checkPackEnvelope(battery, packagingInputs.availablePackEnvelope);
+  const envelope = checkPackEnvelope(battery, packagingInputs.availablePackEnvelope, packagingInputs);
   basis.push(envelope.explanation);
   if (envelope.status === "unknown") missingEvidence.push(envelope.explanation);
   if (envelope.status === "exceeds-envelope") hardConflicts.push(envelope.explanation);

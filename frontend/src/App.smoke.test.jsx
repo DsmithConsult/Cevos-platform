@@ -251,7 +251,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
 
   expect(screen.getByRole("heading", { name: "Current Build" })).toBeTruthy();
-  expect(screen.getByText("Not currently recommended", { exact: true })).toBeTruthy();
+  expect(screen.getByText("Requires additional engineering", { exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Conversion Report" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
   expect(screen.getByRole("heading", { name: "Compatibility Summary" })).toBeTruthy();

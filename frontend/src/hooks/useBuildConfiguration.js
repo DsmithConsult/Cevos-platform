@@ -784,8 +784,14 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       availablePackEnvelope: { lengthMm: 1950, widthMm: 1450, heightMm: 180 },
       clearanceMm: { lengthMm: 100, widthMm: 75, heightMm: 25 },
       batteryWeightBudgetLb: 1100,
+      enclosureLayout: "split-multi-zone",
+      installationZones: [
+        { zoneName: "Front Bay Cradle", lengthMm: 850, widthMm: 700, heightMm: 240 },
+        { zoneName: "Center Tunnel Spine", lengthMm: 1750, widthMm: 450, heightMm: 200 },
+        { zoneName: "Rear Fuel/Cargo Well", lengthMm: 1150, widthMm: 900, heightMm: 220 },
+      ],
       mountingStatus: "compatible",
-      mountingNotes: "Custom 3-zone split enclosure assumption (underfloor, tunnel, rear cargo well) for 2017 Infiniti QX60 demo build.",
+      mountingNotes: "Custom 3-zone split enclosure assumption (front bay cradle, center tunnel, rear cargo well) for 2017 Infiniti QX60 demo build.",
       serviceAccessStatus: "compatible",
       serviceAccessNotes: "Sample service disconnect and thermal manifold clearance assumption.",
     });
