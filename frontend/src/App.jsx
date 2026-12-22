@@ -428,6 +428,7 @@ export default function App() {
 
           {build.selectedVehicle && activeStage === "performance" && (
             <PerformanceSimulatorWorkspace
+              rangeInputs={build.rangeInputs}
               vehicle={build.selectedVehicle}
               battery={build.selectedBattery}
               motor={build.selectedMotor}

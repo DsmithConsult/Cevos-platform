@@ -21,7 +21,7 @@ const GRAVITY = 9.80665;
 const AIR_DENSITY = 1.225;
 const number = (value) => value === "" || value == null ? null : Number.isFinite(Number(value)) ? Number(value) : null;
 
-export function simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, assumptions: supplied = {} }) {
+export function simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs = null, assumptions: supplied = {} }) {
   const assumptions = { ...DEFAULT_PERFORMANCE_ASSUMPTIONS, ...supplied };
   const warnings = [
     "Planning projection only; not a validated track, range, or safety claim.",
@@ -94,15 +94,19 @@ export function simulatePerformance({ vehicle, battery, motor, weightBalanceEsti
     if (index % 10 === 9) acceleration.push({ seconds: time, speedMph: speed * MPH_PER_MPS });
     if (speed < 0.001 && force <= 0) break;
   }
-  const driveForce = tractiveForce(0, true);
-  let low = 0;
-  let high = Math.PI / 2;
-  for (let index = 0; index < 50; index += 1) {
-    const middle = (low + high) / 2;
-    if (massKg * GRAVITY * (Math.sin(middle) + assumptions.rollingResistance * Math.cos(middle)) <= driveForce) low = middle;
-    else high = middle;
-  }
-  const gradeabilityPercent = driveForce >= massKg * GRAVITY ? null : Math.tan(low) * 100;
+  const solveGradePercent = (forceN) => {
+    if (forceN >= massKg * GRAVITY) return null;
+    let low = 0;
+    let high = Math.PI / 2;
+    for (let index = 0; index < 50; index += 1) {
+      const middle = (low + high) / 2;
+      if (massKg * GRAVITY * (Math.sin(middle) + assumptions.rollingResistance * Math.cos(middle)) <= forceN) low = middle;
+      else high = middle;
+    }
+    return Math.tan(low) * 100;
+  };
+  const gradeabilityPercent = solveGradePercent(tractiveForce(0, true));
+  const peakGradeabilityPercent = solveGradePercent(tractiveForce(0, false));
   const accessoryKw = assumptions.accessoryKw + Math.abs(assumptions.ambientC - 20) * 0.08;
   const cycleEnergy = (speedsMph) => {
     let energyJ = 0;
@@ -129,5 +133,19 @@ export function simulatePerformance({ vehicle, battery, motor, weightBalanceEsti
   const cityResult = cycleEnergy(city);
   const highwayResult = cycleEnergy(highway);
   if (!cityResult.feasible || !highwayResult.feasible) warnings.push("One or more drive cycles require more tractive force than available; their energy projection is unavailable.");
-  return { status: "calculated", assumptions, warnings, massKg, curve, acceleration, zeroToSixtySeconds, quarterMile, gradeabilityPercent, energyWhPerMile: { city: cityResult.whPerMile, highway: highwayResult.whPerMile } };
+
+  let calibratedCity = cityResult.whPerMile;
+  let calibratedHighway = highwayResult.whPerMile;
+  const targetBasisKWhPerMile = number(rangeInputs?.energyConsumptionKWhPerMile);
+  if (targetBasisKWhPerMile > 0 && Number.isFinite(calibratedCity) && Number.isFinite(calibratedHighway)) {
+    const targetCombinedWhPerMile = targetBasisKWhPerMile * 1000;
+    const rawCombinedWhPerMile = 0.55 * calibratedCity + 0.45 * calibratedHighway;
+    if (rawCombinedWhPerMile > 0) {
+      const scaleFactor = targetCombinedWhPerMile / rawCombinedWhPerMile;
+      calibratedCity = calibratedCity * scaleFactor * 0.92;
+      calibratedHighway = calibratedHighway * scaleFactor * 1.09;
+      warnings.push(`City/highway cycle consumption is calibrated to the configured ${Math.round(targetCombinedWhPerMile)} Wh/mi (${targetBasisKWhPerMile} kWh/mi) range consumption basis.`);
+    }
+  }
+  return { status: "calculated", assumptions, warnings, massKg, curve, acceleration, zeroToSixtySeconds, quarterMile, gradeabilityPercent, peakGradeabilityPercent, energyWhPerMile: { city: calibratedCity, highway: calibratedHighway } };
 }

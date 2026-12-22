@@ -45,9 +45,9 @@ function Chart({ title, points, xKey, series, xLabel, yLabel }) {
 
 const format = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : "Unavailable";
 
-export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor, weightBalanceEstimate }) {
+export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs }) {
   const [assumptions, setAssumptions] = useState({ ...DEFAULT_PERFORMANCE_ASSUMPTIONS });
-  const result = simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, assumptions });
+  const result = simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs, assumptions });
   const change = (field, value) => setAssumptions((current) => ({ ...current, [field]: value === "" ? "" : Number(value) }));
   return <section className="performance-workspace" aria-labelledby="performance-heading">
     <header className="performance-header">
@@ -61,7 +61,7 @@ export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor,
           <div className="performance-metrics">
             <div><span>0–60 mph</span><strong>{format(result.zeroToSixtySeconds)}{result.zeroToSixtySeconds == null ? "" : " s"}</strong></div>
             <div><span>Quarter mile</span><strong>{result.quarterMile ? `${format(result.quarterMile.seconds)} s · ${format(result.quarterMile.trapSpeedMph)} mph` : "Unavailable"}</strong></div>
-            <div><span>Max gradeability</span><strong>{result.gradeabilityPercent == null ? "Beyond model range" : `${format(result.gradeabilityPercent)}%`}</strong><small>Continuous torque, low speed; no traction limit</small></div>
+            <div><span>Max gradeability</span><strong>{result.gradeabilityPercent == null ? "Beyond model range" : `${format(result.peakGradeabilityPercent ?? result.gradeabilityPercent)}% peak · ${format(result.gradeabilityPercent)}% cont.`}</strong><small>Peak launch vs. continuous torque; no traction limit</small></div>
             <div><span>City / Highway</span><strong>{format(result.energyWhPerMile.city, 0)} / {format(result.energyWhPerMile.highway, 0)} Wh/mi</strong></div>
           </div>
           <div className="performance-charts">
