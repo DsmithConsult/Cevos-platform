@@ -61,3 +61,34 @@ test("packaging metadata validation rejects negative clearances and unknown stat
     "Service-access status must be unknown, not-reviewed, preliminary, or reviewed.",
   ]);
 });
+test("evaluates Split-Zone Volume Fit instead of single-box length/width when split-multi-zone is active", () => {
+  const splitPack = {
+    dimensions: { lengthMm: 2100, widthMm: 1500, heightMm: 130 },
+    weightLb: 1040,
+    specificationProvenance: {
+      lengthMm: { status: "estimated" },
+      heightMm: { status: "estimated" },
+      packWeightLb: { status: "estimated" },
+    },
+  };
+  const checks = getBatteryPackagingChecks(
+    splitPack,
+    { lengthMm: 1950, widthMm: 1450, heightMm: 180 },
+    1100,
+    {
+      clearanceMm: { lengthMm: 100, widthMm: 75, heightMm: 25 },
+      enclosureLayout: "split-multi-zone",
+      installationZones: [
+        { zoneName: "Front Bay Cradle", lengthMm: 850, widthMm: 700, heightMm: 240 },
+        { zoneName: "Center Tunnel Spine", lengthMm: 1750, widthMm: 450, heightMm: 200 },
+        { zoneName: "Rear Fuel/Cargo Well", lengthMm: 1150, widthMm: 900, heightMm: 220 },
+      ],
+    },
+  );
+  assert.equal(checks[0].label, "Split-Zone Volume Fit");
+  assert.equal(checks[0].status, "PASS");
+  assert.equal(checks[1].label, "Height Fit");
+  assert.equal(checks[1].status, "PASS");
+  assert.equal(checks[2].label, "Mass Fit");
+  assert.equal(checks[2].status, "PASS");
+});

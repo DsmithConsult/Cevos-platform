@@ -103,3 +103,24 @@ test("invalid efficiencies, scenario modifiers, and source URLs are reported", (
   assert.ok(result.errors.some((error) => error.includes("cannot exceed 100%")));
   assert.ok(result.errors.some((error) => error.includes("must use HTTPS")));
 });
+
+test("evaluates the 200-300 mile target window and required usable energy", () => {
+  const inTarget = calculateRangeScenarios(
+    { usableCapacityKWh: 76.8 },
+    makeInputs({ energyConsumptionKWhPerMile: 0.32 }),
+  );
+  assert.equal(inTarget.scenarios.expected.rangeMiles, 240);
+  const goal = Object.values(inTarget).find((v) => v && typeof v === "object" && "minMiles" in v);
+  assert.equal(goal.minMiles, 200);
+  assert.equal(goal.maxMiles, 300);
+  assert.equal(goal.meetsMinimumExpected, true);
+  assert.equal(goal.requiredUsableKWhForMin, 64);
+
+  const belowTarget = calculateRangeScenarios(
+    { usableCapacityKWh: 54 },
+    makeInputs({ energyConsumptionKWhPerMile: 0.38 }),
+  );
+  assert.equal(belowTarget.scenarios.expected.rangeMiles, 142);
+  const belowGoal = Object.values(belowTarget).find((v) => v && typeof v === "object" && "minMiles" in v);
+  assert.equal(belowGoal.meetsMinimumExpected, false);
+});

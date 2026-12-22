@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getWeightBalanceEstimate, updateCadPlacementOffset } from "./weightBalance.js";
+import { applyBatteryInstallationLayout, getWeightBalanceEstimate, updateCadPlacementOffset } from "./weightBalance.js";
 
 const completeInputs = {
   vehicleWeightLb: "4000",
@@ -217,4 +217,21 @@ test("subtracts removed components and rejects invalid component input", () => {
     "Additional component 1 weight",
     "Additional component 1 position",
   ]);
+});
+
+test("applies 1-zone, 2-zone, and 3-zone battery installation presets across wheelbase zones", () => {
+  const threeZone = applyBatteryInstallationLayout(
+    { ...completeInputs, batteryWeightLb: "1040", batteryPositionIn: "72" },
+    "3-zone-front-tunnel-rear",
+    1040,
+    120,
+  );
+  assert.equal(threeZone.batteryInstallationPreset, "3-zone-front-tunnel-rear");
+  assert.equal(threeZone.additionalComponents.length, 2);
+  const totalZoneMass = Number(threeZone.batteryWeightLb) + threeZone.additionalComponents.reduce((sum, c) => sum + Number(c.weightLb), 0);
+  assert.equal(Math.round(totalZoneMass), 1040);
+
+  const estimate = getWeightBalanceEstimate(threeZone);
+  assert.equal(estimate.status, "calculated");
+  assert.equal(Math.round(estimate.estimatedVehicleWeightLb), 4740);
 });

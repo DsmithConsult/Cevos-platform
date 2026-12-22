@@ -61,3 +61,13 @@ test("rejects missing battery or mass and labels a motor power-limited planning 
   const capped = simulatePerformance(configuration);
   assert.ok(uncapped.curve[20].tractiveForceN > capped.curve[20].tractiveForceN);
 });
+test("calibrates city/highway Wh/mi to rangeInputs and computes peak vs continuous gradeability", () => {
+  const result = simulatePerformance({
+    ...configuration,
+    rangeInputs: { energyConsumptionKWhPerMile: 0.32 },
+  });
+  assert.equal(result.status, "calculated");
+  const weightedWhPerMile = 0.55 * result.energyWhPerMile.city + 0.45 * result.energyWhPerMile.highway;
+  assert.ok(Math.abs(weightedWhPerMile - 320) < 10);
+  assert.ok(result.peakGradeabilityPercent > result.gradeabilityPercent);
+});
