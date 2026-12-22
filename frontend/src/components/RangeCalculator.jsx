@@ -2,6 +2,8 @@ import { calculateRangeScenarios } from "../services/rangeCalculator";
 
 const fields = [
   ["energyConsumptionKWhPerMile", "Expected baseline energy consumption", "kWh/mile"],
+  ["targetMinRangeMiles", "Minimum target range goal", "miles"],
+  ["targetMaxRangeMiles", "Maximum target range goal", "miles"],
   ["vehicleWeightLb", "Configured vehicle weight excluding battery", "lb"],
   ["batteryWeightLb", "Range-calculator battery weight", "lb"],
   ["referenceVehicleWeightLb", "Reference weight for baseline consumption", "lb"],
@@ -100,6 +102,23 @@ export default function RangeCalculator({ battery, inputs, onChange, estimate, l
           </ul>
         ) : (
           <ul>{result.errors.map((error) => <li key={error} role="alert">{error}</li>)}</ul>
+        )}
+        {result.status === "calculated" && result.rangeGoal && (
+          <div aria-label="Target range goal assessment">
+            <p>
+              <strong>Target Range Window ({result.rangeGoal.minMiles}–{result.rangeGoal.maxMiles} mi):</strong>{" "}
+              {result.rangeGoal.status === "below-minimum"
+                ? `Below minimum by ${result.rangeGoal.shortfallMiles} miles`
+                : result.rangeGoal.status === "above-target"
+                  ? "Exceeds target ceiling"
+                  : "Within target window"}
+            </p>
+            <p>
+              Minimum usable battery required for {result.rangeGoal.minMiles} mi:{" "}
+              <strong>{result.rangeGoal.requiredUsableKWhForMin} kWh</strong> (expected) /{" "}
+              <strong>{result.rangeGoal.requiredUsableKWhConservative} kWh</strong> (conservative)
+            </p>
+          </div>
         )}
         {result.status === "calculated" && <ul aria-label="Applied range assumptions">
           {result.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}

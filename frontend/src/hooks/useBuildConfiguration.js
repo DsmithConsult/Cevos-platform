@@ -391,6 +391,7 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     traceability: projectTraceability,
     engineeringCompletion,
     conflicts: openProjectConflicts,
+    rangeEstimate,
   });
   const advanceReadinessStage = () => {
     if (!readinessEvaluation.canAdvance || !readinessEvaluation.nextStage) return false;
@@ -738,15 +739,17 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
   };
   const loadDemoBuild = () => {
     const vehicle = catalogVehicles.find((item) => item.id === "qx60" || item.id === 1);
-    const batteryBase = batteries.find((item) => item.id === "workhorse-60kwh");
+    const batteryBase = batteries.find((item) => item.id === "workhorse-80kwh")
+      || batteries.find((item) => item.id === "workhorse-60kwh");
     const battery = {
       ...structuredClone(batteryBase),
-      name: "60 kWh LFP Pack",
+      name: "80 kWh LFP Split Pack",
       chemistry: "LFP",
-      usableCapacityKWh: 54,
-      weightLb: 790,
-      cost: 9500,
-      costs: { ...structuredClone(batteryBase.costs), completePackPrice: 9500 },
+      capacity: 80,
+      usableCapacityKWh: 76.8,
+      weightLb: 1040,
+      cost: 12400,
+      costs: { ...structuredClone(batteryBase.costs), completePackPrice: 12400 },
       entryStatus: "user-provided",
     };
     const motor = {
@@ -770,17 +773,19 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setProjectRevision({ projectUid: null, revision: null, revisionId: null });
     setRangeInputs({
       ...DEFAULT_RANGE_INPUTS,
-      energyConsumptionKWhPerMile: 0.38,
+      energyConsumptionKWhPerMile: 0.32,
+      targetMinRangeMiles: 200,
+      targetMaxRangeMiles: 300,
       efficiencySource: "estimated",
-      efficiencySourceNotes: "Hypothetical planning assumption for the sample demo.",
+      efficiencySourceNotes: "Hypothetical planning assumption for 2017 Infiniti QX60 (FWD direct-drive, SiC inverter, LRR tires, aero & heat pump optimization).",
     });
     setWorkhorseComparisonInputs({
-      vehicleEfficiencyMilesPerKWh: Number((1 / 0.38).toFixed(2)),
+      vehicleEfficiencyMilesPerKWh: Number((1 / 0.32).toFixed(2)),
       availablePackEnvelope: { lengthMm: 1950, widthMm: 1450, heightMm: 180 },
       clearanceMm: { lengthMm: 100, widthMm: 75, heightMm: 25 },
-      batteryWeightBudgetLb: 950,
+      batteryWeightBudgetLb: 1100,
       mountingStatus: "compatible",
-      mountingNotes: "Sample underbody/tunnel envelope assumption for 2017 Infiniti QX60 demo build.",
+      mountingNotes: "Custom 3-zone split enclosure assumption (underfloor, tunnel, rear cargo well) for 2017 Infiniti QX60 demo build.",
       serviceAccessStatus: "compatible",
       serviceAccessNotes: "Sample service disconnect and thermal manifold clearance assumption.",
     });

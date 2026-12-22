@@ -17,6 +17,8 @@ export const DEFAULT_RANGE_INPUTS = Object.freeze({
   inverterEfficiencyPercent: null,
   hvacAccessoryKWhPerMile: null,
   temperatureAdjustmentPercent: null,
+  targetMinRangeMiles: 200,
+  targetMaxRangeMiles: 300,
   conservativeConsumptionIncreasePercent: 15,
   optimisticConsumptionDecreasePercent: 10,
 });
@@ -71,6 +73,15 @@ const validateInputs = (inputs) => {
     if (value !== null && (!isEntered(value) || value < 0)) {
       errors.push(`${field} must be a non-negative number when provided.`);
     }
+  }
+  if (inputs.targetMinRangeMiles !== null && (!isEntered(inputs.targetMinRangeMiles) || inputs.targetMinRangeMiles <= 0)) {
+    errors.push("targetMinRangeMiles must be greater than zero when provided.");
+  }
+  if (inputs.targetMaxRangeMiles !== null && (!isEntered(inputs.targetMaxRangeMiles) || inputs.targetMaxRangeMiles <= 0)) {
+    errors.push("targetMaxRangeMiles must be greater than zero when provided.");
+  }
+  if (isEntered(inputs.targetMinRangeMiles) && isEntered(inputs.targetMaxRangeMiles) && inputs.targetMinRangeMiles > inputs.targetMaxRangeMiles) {
+    errors.push("targetMinRangeMiles cannot exceed targetMaxRangeMiles.");
   }
   if (inputs.conservativeConsumptionIncreasePercent > 100
       || inputs.optimisticConsumptionDecreasePercent > 100) {
@@ -210,7 +221,27 @@ export const calculateRangeScenarios = (battery, providedInputs = {}) => {
     };
   }
   const range = (consumption) => Math.round(usableCapacity / consumption);
+  const expectedRangeMiles = range(adjusted.consumptionKWhPerMile);
+  const conservativeRangeMiles = range(conservativeConsumption);
+  const minGoal = isEntered(inputs.targetMinRangeMiles) ? inputs.targetMinRangeMiles : 200;
+  const maxGoal = isEntered(inputs.targetMaxRangeMiles) ? inputs.targetMaxRangeMiles : 300;
+  const requiredUsableKWhForMin = Number((minGoal * adjusted.consumptionKWhPerMile).toFixed(1));
+  const requiredUsableKWhConservative = Number((minGoal * conservativeConsumption).toFixed(1));
+  const shortfallMiles = Math.max(0, minGoal - expectedRangeMiles);
+  let goalStatus = "meets-target";
+  if (expectedRangeMiles < minGoal) goalStatus = "below-minimum";
+  else if (expectedRangeMiles > maxGoal) goalStatus = "above-target";
   return {
+    rangeGoal: {
+      minMiles: minGoal,
+      maxMiles: maxGoal,
+      status: goalStatus,
+      meetsMinimumExpected: expectedRangeMiles >= minGoal,
+      meetsMinimumConservative: conservativeRangeMiles >= minGoal,
+      shortfallMiles,
+      requiredUsableKWhForMin,
+      requiredUsableKWhConservative,
+    },
     status: "calculated",
     energyConsumptionKWhPerMile: adjusted.consumptionKWhPerMile,
     efficiencySource: inputs.efficiencySource,

@@ -69,7 +69,7 @@ test("reference dashboard and package reflect existing evidence without changing
   expect(within(dashboard).getByText(/Project Blocker Center · showing highest-priority items first/)).toBeTruthy();
   expect(within(dashboard).getByText(/23\.8% \(5 of 21 fields\), verified at model level only/)).toBeTruthy();
   expect(within(dashboard).getByRole("button", { name: "Advance to Build Ready" }).disabled).toBe(true);
-  expect(within(dashboard).getAllByText(/Range: 142 miles estimated/).length).toBeGreaterThan(0);
+  expect(within(dashboard).getAllByText(/Range: 240 miles estimated/).length).toBeGreaterThan(0);
   expect(within(dashboard).getAllByText(/Cost: \$19,500 estimated/).length).toBeGreaterThan(0);
   const packagePanel = screen.getByRole("heading", { name: "Conversion Package 4.0" })
     .closest("section");
@@ -82,7 +82,7 @@ test("reference dashboard and package reflect existing evidence without changing
   expect(within(packagePanel).getByLabelText("BOM vehicle classification").value).toBe("Selected");
   expect(within(packagePanel).getByLabelText("BOM inverter classification").value).toBe("Estimated");
   expect(within(packagePanel).getByText("Critical Missing Evidence")).toBeTruthy();
-  expect(within(packagePanel).getByText("60 kWh LFP Pack", { selector: "strong" })).toBeTruthy();
+  expect(within(packagePanel).getByText("80 kWh LFP Split Pack", { selector: "strong" })).toBeTruthy();
   expect(within(packagePanel).getByText("Phoenix HyperDrive 180", { selector: "strong" })).toBeTruthy();
   fireEvent.click(within(packagePanel).getByRole("button", { name: "Review package evidence" }));
 
@@ -99,7 +99,7 @@ test("reference dashboard and package reflect existing evidence without changing
   fireEvent.click(screen.getByRole("button", { name: /Battery & Motor Selection/ }));
   const updatedPackagePanel = screen.getByRole("heading", { name: "Conversion Package 4.0" }).closest("section");
   expect(within(updatedPackagePanel).getByText("Pack weight: Verification Needed")).toBeTruthy();
-  expect(within(dashboard).getAllByText(/Range: 142 miles estimated/).length).toBeGreaterThan(0);
+  expect(within(dashboard).getAllByText(/Range: 240 miles estimated/).length).toBeGreaterThan(0);
   expect(within(dashboard).getAllByText(/Cost: \$19,500 estimated/).length).toBeGreaterThan(0);
   fireEvent.click(within(dashboard).getByRole("button", { name: "Review cost and range" }));
   expect(screen.getByRole("heading", { name: "Improved Range Calculator" })).toBeTruthy();
@@ -132,7 +132,7 @@ test("performance simulator opens from the workflow using the active build", () 
   fireEvent.click(screen.getByRole("button", { name: /Performance Simulator/ }));
   const simulator = screen.getAllByRole("region", { name: "Performance Simulator" }).find((region) => region.classList.contains("performance-workspace"));
   expect(within(simulator).getByText("Unverified planning projection")).toBeTruthy();
-  expect(within(simulator).getByText(/60 kWh LFP Pack/)).toBeTruthy();
+  expect(within(simulator).getByText(/80 kWh LFP Split Pack/)).toBeTruthy();
   expect(within(simulator).getByRole("img", { name: /Acceleration curve/ })).toBeTruthy();
 });
 
@@ -251,7 +251,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
 
   expect(screen.getByRole("heading", { name: "Current Build" })).toBeTruthy();
-  expect(screen.getByText("Requires additional engineering", { exact: true })).toBeTruthy();
+  expect(screen.getByText("Not currently recommended", { exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Conversion Report" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
   expect(screen.getByRole("heading", { name: "Compatibility Summary" })).toBeTruthy();
@@ -260,7 +260,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.click(screen.getByRole("button", { name: /Battery & Motor Selection/ }));
   const batterySummaries = () => screen.getAllByText("Battery:", { exact: true })
     .map((label) => label.parentElement.textContent);
-  expect(batterySummaries().some((summary) => summary.includes("60 kWh LFP Pack")))
+  expect(batterySummaries().some((summary) => summary.includes("80 kWh LFP Split Pack")))
     .toBe(true);
 
   fireEvent.click(screen.getByRole("button", { name: "75 kWh NMC Pack" }));

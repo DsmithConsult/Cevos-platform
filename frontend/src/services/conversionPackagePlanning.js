@@ -727,8 +727,23 @@ export const getProjectBlockers = ({
   traceability = null,
   engineeringCompletion = null,
   conflicts = [],
+  rangeEstimate = null,
 }) => {
   const blockers = [...(readiness?.blockingItems ?? [])];
+  if (rangeEstimate?.status === "calculated" && rangeEstimate.rangeGoal?.status === "below-minimum") {
+    const { minMiles, maxMiles, shortfallMiles, requiredUsableKWhForMin } = rangeEstimate.rangeGoal;
+    const expectedMiles = rangeEstimate.scenarios?.expected?.rangeMiles ?? 0;
+    blockers.push(makeBlocker(
+      "range:below-minimum-goal",
+      readiness?.nextStage || readiness?.currentStage,
+      "Range Target",
+      "High",
+      `Expected range (${expectedMiles} mi) is ${shortfallMiles} miles below the ${minMiles}–${maxMiles} mi target window.`,
+      `Configured pack (${rangeEstimate.usableCapacityKWh} kWh usable) does not meet the ${minMiles}-mile minimum range requirement.`,
+      `Increase usable battery capacity to at least ${requiredUsableKWhForMin} kWh or reduce energy consumption.`,
+      "Minimum Range Goal",
+    ));
+  }
   const documentedRequirements = traceability?.requirements ?? [];
   for (const requirement of documentedRequirements) {
     if (!UNAVAILABLE_EVIDENCE.has(requirement.status)) continue;
