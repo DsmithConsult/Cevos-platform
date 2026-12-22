@@ -61,6 +61,15 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
         <article className="executive-summary-card">
           <h3>Estimated Range</h3>
           <strong className="executive-metric">{estimatedRange || "Not available"} miles</strong>
+          {Number.isFinite(estimatedRange) && (
+            <p>
+              {estimatedRange >= 200 && estimatedRange <= 300
+                ? "Within 200–300 mi conversion target window."
+                : estimatedRange < 200
+                  ? "Below 200 mi minimum conversion target."
+                  : "Exceeds 300 mi conversion target window."}
+            </p>
+          )}
         </article>
         <article className="executive-summary-card executive-summary-wide">
           <h3>Engineering Risks</h3>

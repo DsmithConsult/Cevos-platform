@@ -17,6 +17,11 @@ The format is based on Keep a Changelog and follows Semantic Versioning principl
 - Build Readiness Dashboard displaying existing compatibility, checklist, documentation coverage, range, and cost statuses without a new score
 - Conversion-package summary of selected components and existing screening and planning results
 - QX60 reference-vehicle verification matrix and evidence-acquisition package, including unresolved conflicts
+- **200–300 Mile Conversion Range Target & 240-Mile Demo Build:** Added target-window validation (200–300 mi), required usable kWh readout, readiness blockers, and updated the 2017 Infiniti QX60 reference demo build to an 80 kWh LFP Split Pack (76.8 kWh usable @ 0.32 kWh/mi = 240 miles expected)
+- **1/2/3-Zone Split Battery Installation Layout & 3D Packaging:** Added 1-zone, 2-zone, and 3-zone split battery layout presets across wheelbase zones (Front Bay Cradle, Center Tunnel Spine, Rear Fuel/Cargo Well), Split-Zone Volume Fit packaging screening, and multi-zone 3D CAD viewport and STL export support
+- **Calibrated Performance Simulator:** Calibrated City/Highway Wh/mi energy consumption to the configured range consumption basis and surfaced Peak vs. Continuous gradeability
+- **Procurement-to-Cost Pipeline (Steps 8 → 7 → 5):** Added one-click bulk RFQ generation for unquoted required BOM lines, one-click supplier quote price sync into BOM items, and BOM category total sync into the Conversion Cost Calculator
+- **63-Vehicle Canonical Catalog & Unit Tests:** Verified all 63 donor entries in `data/vehicles.json` and added unit test coverage for the 200–300 mi range target, 3-zone split layout, split-zone volume fit, and calibrated simulator
 
 ### Changed
 
