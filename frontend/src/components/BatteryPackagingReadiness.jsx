@@ -12,8 +12,10 @@ export default function BatteryPackagingReadiness({
   mountingNotes,
   serviceAccessStatus = "unknown",
   serviceAccessNotes,
+  enclosureLayout,
+  installationZones,
 }) {
-  const checks = getBatteryPackagingChecks(battery, availablePackEnvelope, massBudgetLb, { clearanceMm });
+  const checks = getBatteryPackagingChecks(battery, availablePackEnvelope, massBudgetLb, { clearanceMm, enclosureLayout, installationZones });
   return (
     <section className="battery-packaging-readiness" aria-labelledby="battery-packaging-readiness-heading">
       <h4 id="battery-packaging-readiness-heading">Packaging Readiness</h4>
@@ -26,7 +28,7 @@ export default function BatteryPackagingReadiness({
               <span>{check.status}</span>
             </header>
             <p>Battery: {valueLabel(check.value, check.unit)}</p>
-            <p>{check.label === "Mass Fit" ? "Entered mass budget" : "Entered envelope limit"}: {valueLabel(check.limit, check.unit)}</p>
+            <p>{check.label === "Mass Fit" ? "Entered mass budget" : check.label === "Split-Zone Volume Fit" ? "Net split-zone volume (85% eff.)" : "Entered envelope limit"}: {valueLabel(check.limit, check.unit)}</p>
             <small>Battery value provenance: {check.provenance} · {check.detail}</small>
           </article>
         ))}

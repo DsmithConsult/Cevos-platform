@@ -127,6 +127,8 @@ export default function BatteryConfiguration({
         mountingNotes={packagingInputs.mountingNotes}
         serviceAccessStatus={packagingInputs.serviceAccessStatus}
         serviceAccessNotes={packagingInputs.serviceAccessNotes}
+        enclosureLayout={packagingInputs.enclosureLayout}
+        installationZones={packagingInputs.installationZones}
       />
       <label>
         Classify new entries as

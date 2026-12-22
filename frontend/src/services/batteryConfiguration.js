@@ -327,6 +327,44 @@ export const validatePackagingInputs = (packagingInputs = {}) => {
 export const getBatteryPackagingChecks = (battery, availablePackEnvelope = {}, massBudgetLb = null, packagingInputs = {}) => {
   const provenance = battery?.specificationProvenance ?? {};
   const effectiveEnvelope = getEffectiveEnvelope(availablePackEnvelope, packagingInputs.clearanceMm);
+  if (packagingInputs?.enclosureLayout === "split-multi-zone") {
+    const zones = Array.isArray(packagingInputs.installationZones) ? packagingInputs.installationZones : [];
+    const zoneVolumeL = zones.reduce((sum, z) => {
+      const l = Number(z?.lengthMm), w = Number(z?.widthMm), h = Number(z?.heightMm);
+      return sum + (Number.isFinite(l) && l > 0 && Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 ? (l * w * h) / 1e6 : 0);
+    }, 0);
+    const pl = Number(battery?.dimensions?.lengthMm);
+    const pw = Number(battery?.dimensions?.widthMm);
+    const ph = Number(battery?.dimensions?.heightMm);
+    const packVolumeL = Number.isFinite(pl) && pl > 0 && Number.isFinite(pw) && pw > 0 && Number.isFinite(ph) && ph > 0
+      ? Number(((pl * pw * ph) / 1e6).toFixed(1))
+      : null;
+    const netVolumeL = zoneVolumeL > 0 ? Number((zoneVolumeL * 0.85).toFixed(1)) : null;
+    const dimProvenance = provenance.lengthMm?.status || provenance.widthMm?.status || provenance.heightMm?.status || "estimated";
+    return [
+      fitResult({
+        label: "Split-Zone Volume Fit",
+        value: packVolumeL,
+        limit: netVolumeL,
+        unit: "L",
+        provenance: dimProvenance,
+      }),
+      fitResult({
+        label: "Height Fit",
+        value: battery?.dimensions?.heightMm,
+        limit: effectiveEnvelope.heightMm,
+        unit: "mm",
+        provenance: provenance.heightMm?.status,
+      }),
+      fitResult({
+        label: "Mass Fit",
+        value: battery?.weightLb,
+        limit: massBudgetLb,
+        unit: "lb",
+        provenance: provenance.packWeightLb?.status,
+      }),
+    ];
+  }
   return [
     fitResult({
       label: "Length Fit",

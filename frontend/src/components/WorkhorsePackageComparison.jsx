@@ -314,6 +314,8 @@ export default function WorkhorsePackageComparison({
                   mountingNotes={comparisonInputs.mountingNotes}
                   serviceAccessStatus={comparisonInputs.serviceAccessStatus}
                   serviceAccessNotes={comparisonInputs.serviceAccessNotes}
+                  enclosureLayout={comparisonInputs.enclosureLayout}
+                  installationZones={comparisonInputs.installationZones}
                 />
               )}
 
