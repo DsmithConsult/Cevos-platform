@@ -1,3 +1,4 @@
+import { BATTERY_INSTALLATION_PRESETS } from "./weightBalance.js";
 import { COST_CATEGORIES as COST_CATEGORIES_FOR_REPORT } from "./conversionCostCalculator.js";
 import { getConversionInputProvenance } from "./conversionInputProvenance.js";
 import { getProcurementSummary, getSupplierOnboardingSummary, normalizeQuotes, normalizeSuppliers } from "./procurement.js";
@@ -170,6 +171,7 @@ export const getConversionReportSections = ({
         `Battery: ${selectedBattery.name} (${selectedBattery.chemistry || "chemistry unknown"} configuration; ${selectedBattery.capacity} kWh gross)`,
         `Motor: ${selectedMotor.name} (${selectedMotor.power} kW, ${selectedMotor.torque} Nm)`,
         `Estimated range: ${Number.isFinite(estimatedRange) ? `${estimatedRange} miles` : "Not available"}`,
+        `Range target window (${rangeEstimate?.targetWindow?.minMiles ?? 200}-${rangeEstimate?.targetWindow?.maxMiles ?? 300} mi): ${rangeEstimate?.targetWindow?.status || "Not evaluated"}`,
         `Estimated conversion cost: ${estimatedCost === null || estimatedCost === undefined
           ? conversionCostEstimate?.status === "invalid"
             ? "Not available (cost inputs invalid)"
@@ -193,6 +195,7 @@ export const getConversionReportSections = ({
     {
       title: "Weight-Balance Planning Inputs",
       lines: [
+        `Battery installation layout: ${BATTERY_INSTALLATION_PRESETS[weightBalanceInputs?.batteryInstallationPreset]?.label || weightBalanceInputs?.batteryInstallationPreset || "1-Zone Underfloor Single Pack"}`,
         ...WEIGHT_BALANCE_FIELDS.map(([key, label]) => {
           const unit = key.endsWith("PositionIn") || key === "wheelbaseIn" ? "in" : "lb";
           return `${label}: ${valueWithUnit(weightBalanceInputs?.[key], unit)}`;

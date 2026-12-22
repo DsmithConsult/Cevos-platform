@@ -58,10 +58,10 @@ The app loads a **2017 Infiniti QX60** demo build for exploring the workflow. Th
 | Item | Demo default | Status |
 |------|--------------|--------|
 | Vehicle | 2017 Infiniti QX60 AWD | Legacy catalog identity; verify year/trim against vehicle documentation |
-| Battery | 60 kWh LFP pack | Hypothetical demo baseline: 54 kWh usable, 790 lb, $9,500; not an exact released catalog product |
+| Battery | 80 kWh LFP Split Pack | Hypothetical demo baseline: 76.8 kWh usable, 1,040 lb, $12,400 across a 3-zone split layout (Front Bay Cradle, Center Tunnel Spine, Rear Fuel/Cargo Well); not an exact released catalog product |
 | Motor | Phoenix HyperDrive 180 (180 kW) | Hypothetical demo baseline: $3,800; exact SKU and datasheet remain unverified |
-| Estimated range | 142 miles expected | Hypothetical planning result from 54 kWh usable energy and 0.38 kWh/mile assumptions; conservative and optimistic values remain estimates |
-| Cost scenario | $14,600 low / $19,500 expected / $24,200 high | Hypothetical planning scenario totals, not supplier quotes or engineering bids |
+| Estimated range | 240 miles expected | Hypothetical planning result from 76.8 kWh usable energy and 0.32 kWh/mile assumptions (209 mi conservative / 267 mi optimistic; within 200–300 mi target window) |
+| Cost scenario | $17,500 low / $22,400 expected / $27,100 high | Hypothetical planning scenario totals, not supplier quotes or engineering bids |
 | System voltage | Unknown | No voltage is recorded for any catalog battery; an earlier "400V" figure had no source and was removed |
 | 0-60 mph | Not available | An earlier "5.6 seconds" figure had no source or simulation behind it and was removed |
 
