@@ -1,4 +1,4 @@
-import { getWeightBalanceEstimate } from "../services/weightBalance";
+import { BATTERY_INSTALLATION_PRESETS, getWeightBalanceEstimate } from "../services/weightBalance";
 import { getVerifiedComponentWeightLb } from "../services/componentData";
 
 const FIELDS = [
@@ -15,7 +15,7 @@ const FIELDS = [
 
 const formatLoad = (value) => `${Math.round(value).toLocaleString()} lb`;
 
-export default function WeightBalanceAnalysis({ inputs, onChange, estimate, battery, motor }) {
+export default function WeightBalanceAnalysis({ inputs, onChange, onSelectLayoutPreset, estimate, battery, motor }) {
   const currentEstimate = estimate || getWeightBalanceEstimate(inputs);
   const batteryWeight = getVerifiedComponentWeightLb(battery);
   const motorWeight = getVerifiedComponentWeightLb(motor);
@@ -55,6 +55,26 @@ export default function WeightBalanceAnalysis({ inputs, onChange, estimate, batt
         use only the values you enter; CEVOS does not verify ratings or determine compliance.
         Suspension, occupants, other conversion parts, and dynamic loads are not assessed.
       </p>
+      <div className="battery-layout-preset-selector">
+        <label htmlFor="battery-installation-layout">
+          Battery Installation Layout (1-Zone / 2-Zone / 3-Zone)
+          <select
+            id="battery-installation-layout"
+            aria-label="Battery Installation Layout"
+            value={inputs.batteryInstallationPreset || "1-zone-underfloor"}
+            onChange={(event) => onSelectLayoutPreset?.(event.target.value)}
+          >
+            {Object.values(BATTERY_INSTALLATION_PRESETS).map((preset) => (
+              <option key={preset.id} value={preset.id}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+          <span>
+            Selecting a multi-zone split layout distributes pack mass across wheelbase zones and switches enclosure screening to split-volume mode.
+          </span>
+        </label>
+      </div>
       <div className="weight-balance-fields">
         {FIELDS.map(({ key, label, help }) => (
           <label key={key} htmlFor={`weight-balance-${key}`}>

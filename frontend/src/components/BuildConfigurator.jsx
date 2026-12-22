@@ -113,7 +113,7 @@ export default function BuildConfigurator({
         <EngineeringRecommendations recommendations={recommendations} />
         <details>
           <summary>Weight-balance inputs and estimate</summary>
-          <WeightBalanceAnalysis inputs={build.weightBalanceInputs} onChange={build.updateWeightBalanceInput} estimate={build.weightBalanceEstimate} battery={build.selectedBattery} motor={build.selectedMotor} />
+          <WeightBalanceAnalysis inputs={build.weightBalanceInputs} onChange={build.updateWeightBalanceInput} onSelectLayoutPreset={build.applyBatteryLayoutPreset} estimate={build.weightBalanceEstimate} battery={build.selectedBattery} motor={build.selectedMotor} />
         </details>
       </>}
 
