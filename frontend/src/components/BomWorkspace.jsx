@@ -13,8 +13,10 @@ export default function BomWorkspace({
   onUpdateLine,
   onAddLine,
   onRemoveLine,
+  onSyncCosts,
   onNavigate,
 }) {
+  const [syncedNotice, setSyncedNotice] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -40,7 +42,20 @@ export default function BomWorkspace({
           <p className="vehicle-details-eyebrow">Parts and sourcing</p>
           <h2 id="bom-workspace-heading">Line-Item BOM</h2>
         </div>
-        <button type="button" onClick={() => onAddLine({ category: "Other", description: "New BOM item" })}>Add line item</button>
+        <div className="bom-workspace-header-actions" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <button type="button" onClick={() => onAddLine({ category: "Other", description: "New BOM item" })}>Add line item</button>
+          {onSyncCosts && summary.estimatedCost > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                onSyncCosts(mapBomLinesToCostCategories(items));
+                setSyncedNotice(true);
+              }}
+            >
+              {syncedNotice ? "Synced to Cost Calculator" : "Sync BOM totals to Cost Calculator"}
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="bom-workspace-summary" aria-label="BOM summary">

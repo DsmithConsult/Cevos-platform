@@ -302,3 +302,31 @@ export const calculateConversionCostScenarios = (inputs, { usableCapacityKWh } =
     quoteDisclaimer: "Supplier quote status and supporting information are user-entered and not independently verified.",
   };
 };
+
+export const mapBomLinesToCostCategories = (bomLines = []) => {
+  const totals = {};
+  for (const line of Array.isArray(bomLines) ? bomLines : []) {
+    const qty = Number(line?.quantity);
+    const unitCost = line?.unitCost == null || line?.unitCost === "" ? null : Number(line.unitCost);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCost) || unitCost < 0) continue;
+    const ext = qty * unitCost;
+    const label = `${line.category || ""} ${line.description || ""}`.toLowerCase();
+    let target = "otherConsumables";
+    if (/\bbattery\b|\bpack\b|\bmodule\b/.test(label) && !/bms|management/.test(label)) target = "batteryPack";
+    else if (/\bbms\b|battery management/.test(label)) target = "batteryManagementSystem";
+    else if (/\bmotor\b/.test(label)) target = "motor";
+    else if (/\binverter\b/.test(label)) target = "inverter";
+    else if (/\bdrivetrain\b|\btransmission\b|\bgearbox\b|\baxle\b|\badapter\b/.test(label)) target = "drivetrain";
+    else if (/\bmount|\benclosure\b|\bcradle\b|\bbracket\b/.test(label)) target = "mountingEnclosure";
+    else if (/\bcooling\b|\bthermal\b|\bradiator\b|\bpump\b/.test(label)) target = "thermalManagement";
+    else if (/\bhv\b|high-voltage|charging|charger|safety|contactor|disconnect|fuse/.test(label)) target = "highVoltageWiring";
+    else if (/\blv\b|low-voltage|dc\/dc|dcdc|instrument|gauge/.test(label)) target = "lowVoltageElectronics";
+    else if (/\bcontrol\b|\bcan\b|\bvcu\b|integration/.test(label)) target = "vehicleControlIntegration";
+    else if (/\bfabricat/.test(label)) target = "fabrication";
+    else if (/\blabor\b|\binstall/.test(label)) target = "installationLabor";
+    else if (/\btest|\bvalidat/.test(label)) target = "testingValidation";
+    else if (/\bship|\bfreight\b/.test(label)) target = "shipping";
+    totals[target] = Number(((totals[target] || 0) + ext).toFixed(2));
+  }
+  return totals;
+};

@@ -392,6 +392,11 @@ export default function App() {
               onUpdateLine={build.updateProjectBomLine}
               onAddLine={build.addProjectBomLine}
               onRemoveLine={build.removeProjectBomLine}
+              onSyncCosts={(categoryTotals) => {
+                Object.entries(categoryTotals).forEach(([catId, total]) => {
+                  build.updateConversionCostInputField(`lineItems.${catId}.expected`, total);
+                });
+              }}
               onNavigate={(destination) => {
                 if (destination === "tasks") setActiveStage("tasks");
                 else if (destination === "evidence") setActiveStage("evidence");
