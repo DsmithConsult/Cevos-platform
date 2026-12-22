@@ -50,7 +50,25 @@ export default function TaskExecutionWorkspace({
         <div>
           <p className="vehicle-details-eyebrow">Project Execution</p>
           <h2 id="task-execution-heading">Task Execution Workspace</h2>
+          {readiness?.currentStage && (
+            <p className="task-execution-stage">
+              Readiness gate: <strong>{readiness.currentStage}</strong>
+              {readiness.nextStage ? ` → Next: ${readiness.nextStage}` : ""}
+            </p>
+          )}
         </div>
+        {visibleTasks.some((t) => t.status !== "Complete" && t.status !== "Blocked") && (
+          <button
+            type="button"
+            onClick={() => {
+              visibleTasks
+                .filter((t) => t.status !== "Complete" && t.status !== "Blocked")
+                .forEach((t) => onUpdateTask(t.id, "status", "Complete"));
+            }}
+          >
+            Mark visible non-blocked complete
+          </button>
+        )}
       </header>
 
       <div className="task-execution-summary" aria-label="Task summary">
