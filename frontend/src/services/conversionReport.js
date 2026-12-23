@@ -360,7 +360,7 @@ export const getConversionReportSections = ({
             ...lineBom.map((item) => {
               const linkedTask = normalizedTasks.find((task) => task.id === item.linkedTaskId);
               const extension = item.unitCost == null ? "cost not set" : `${item.currency} ${(item.unitCost * item.quantity).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-              return `${item.category}: ${item.description || "Unnamed item"}; part ${item.partNumber || "not recorded"}; supplier ${item.supplier || "not recorded"}; quantity ${item.quantity} ${item.unit}; status ${item.lineStatus}; sourcing ${item.sourcingStatus}; priority ${item.priority}; cost ${extension}; task ${linkedTask?.title || "not linked"}; evidence ${item.evidenceId || "not linked"}${item.required ? "; required" : "; optional"}${item.notes ? `; notes ${item.notes}` : ""}.`;
+              return `${item.category}: ${item.description || "Unnamed item"}; part ${item.partNumber || "not recorded"}; supplier ${item.supplier || "not recorded"}${item.supplierUrl ? ` (${item.supplierUrl})` : ""}; quantity ${item.quantity} ${item.unit}; status ${item.lineStatus}; sourcing ${item.sourcingStatus}; priority ${item.priority}; cost ${extension}; task ${linkedTask?.title || "not linked"}; evidence ${item.evidenceId || "not linked"}${item.required ? "; required" : "; optional"}${item.notes ? `; notes ${item.notes}` : ""}.`;
             }),
           ]
         : ["No line-item BOM records are available."],
