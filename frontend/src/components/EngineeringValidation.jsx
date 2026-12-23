@@ -12,7 +12,7 @@ export const getUniquePresentationItems = (items = [], excludedItems = []) => {
   });
 };
 
-export default function EngineeringValidation({ assessment, recommendedActions = [] }) {
+export default function EngineeringValidation({ assessment, recommendedActions = [], onNavigate }) {
   const missingEvidence = getUniquePresentationItems(assessment?.missingEvidence || []);
   const hardConflicts = getUniquePresentationItems(assessment?.hardConflicts || []);
   const findings = getUniquePresentationItems(
@@ -46,13 +46,43 @@ export default function EngineeringValidation({ assessment, recommendedActions =
         <dd>{actions.length}</dd>
       </dl>
 
-      <details>
+      {assessment?.explanation && (
+        <p style={{ margin: "0.5rem 0 0.75rem" }}>{assessment.explanation}</p>
+      )}
+
+      {hardConflicts.length > 0 && (
+        <div
+          role="alert"
+          style={{ border: "1px solid #b91c1c", borderRadius: "6px", padding: "0.75rem", marginBottom: "0.75rem" }}
+        >
+          <strong>Hard Conflicts &amp; Exceedances ({hardConflicts.length})</strong>
+          <ul style={{ margin: "0.4rem 0 0" }}>
+            {hardConflicts.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {typeof onNavigate === "function" && (
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+          <button type="button" onClick={() => onNavigate("cad")}>
+            Open 3D CAD &amp; Packaging
+          </button>
+          <button type="button" onClick={() => onNavigate("evidence")}>
+            Open Evidence &amp; Verification
+          </button>
+          <button type="button" onClick={() => onNavigate("analysis")}>
+            Open Cost &amp; Range Analysis
+          </button>
+        </div>
+      )}
+
+      <details open={findings.length > 0}>
         <summary>Findings ({findings.length})</summary>
         {findings.length
           ? <ul>{findings.map((item) => <li key={item}>{item}</li>)}</ul>
           : <p>No separate findings.</p>}
       </details>
-      <details>
+      <details open={missingEvidence.length > 0}>
         <summary>Missing Evidence ({missingEvidence.length})</summary>
         {missingEvidence.length
           ? <ul>{missingEvidence.map((item) => <li key={item}>{item}</li>)}</ul>

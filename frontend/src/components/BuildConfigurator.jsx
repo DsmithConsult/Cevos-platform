@@ -131,7 +131,7 @@ export default function BuildConfigurator({
       </>}
 
       {stage === "compatibility" && <>
-        <EngineeringValidation assessment={assessment} recommendedActions={recommendations} />
+        <EngineeringValidation assessment={assessment} recommendedActions={recommendations} onNavigate={onNavigate} />
         {compatibilityContent}
         <EngineeringRecommendations recommendations={recommendations} />
         <details open>
