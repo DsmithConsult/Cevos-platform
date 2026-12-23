@@ -4,7 +4,7 @@ import {
   COST_CATEGORIES,
   VEHICLE_CLASSES,
 } from "../services/conversionCostCalculator";
-                onSyncCosts(mapBomLinesToCostCategories(items));
+import { mapBomLinesToCostCategories } from "../services/conversionCostCalculator";
 
 const scenarioLabels = [
   ["low", "Low"],
