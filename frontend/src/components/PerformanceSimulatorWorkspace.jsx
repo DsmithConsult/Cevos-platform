@@ -47,6 +47,8 @@ const format = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(dig
 
 export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs }) {
   const [assumptions, setAssumptions] = useState({ ...DEFAULT_PERFORMANCE_ASSUMPTIONS });
+  const [targetRangeMiles, setTargetRangeMiles] = useState(240);
+  const [targetZeroToSixtySec, setTargetZeroToSixtySec] = useState(7.0);
   const result = simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs, assumptions });
   const change = (field, value) => setAssumptions((current) => ({ ...current, [field]: value === "" ? "" : Number(value) }));
   return <section className="performance-workspace" aria-labelledby="performance-heading">
@@ -58,6 +60,61 @@ export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor,
     <div className="performance-layout">
       <div className="performance-main">
         {result.status === "calculated" ? <>
+          <div className="performance-targets" aria-label="Desired range and performance targets" style={{ border: "1px solid #334155", borderRadius: "8px", padding: "0.75rem", marginBottom: "0.75rem", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.75rem" }}>
+            <label>
+              Desired range target (miles)
+              <input
+                type="number"
+                aria-label="Desired range target (miles)"
+                min="50"
+                max="600"
+                step="10"
+                value={targetRangeMiles}
+                onChange={(e) => setTargetRangeMiles(e.target.value === "" ? "" : Number(e.target.value))}
+              />
+            </label>
+            <label>
+              Desired 0–60 mph target (seconds)
+              <input
+                type="number"
+                aria-label="Desired 0–60 mph target (seconds)"
+                min="2"
+                max="25"
+                step="0.1"
+                value={targetZeroToSixtySec}
+                onChange={(e) => setTargetZeroToSixtySec(e.target.value === "" ? "" : Number(e.target.value))}
+              />
+            </label>
+            <div>
+              <span>0–60 mph target check</span>
+              <strong>
+                {Number.isFinite(result.zeroToSixtySeconds) && Number(targetZeroToSixtySec) > 0
+                  ? result.zeroToSixtySeconds <= Number(targetZeroToSixtySec)
+                    ? `Meets target (${result.zeroToSixtySeconds.toFixed(1)}s ≤ ${Number(targetZeroToSixtySec).toFixed(1)}s)`
+                    : `+${(result.zeroToSixtySeconds - Number(targetZeroToSixtySec)).toFixed(1)}s slower than target`
+                  : "Enter target 0–60 s"}
+              </strong>
+            </div>
+            <div>
+              <span>Simulated range vs. target</span>
+              <strong>
+                {(() => {
+                  const usableKwh = Number(battery?.usableCapacityKwh ?? battery?.capacityKwh);
+                  const avgWhPerMi = (Number(result.energyWhPerMile?.city) + Number(result.energyWhPerMile?.highway)) / 2;
+                  if (!Number.isFinite(usableKwh) || usableKwh <= 0 || !Number.isFinite(avgWhPerMi) || avgWhPerMi <= 0) {
+                    return "Select battery to compare";
+                  }
+                  const simRange = Math.round((usableKwh * 1000) / avgWhPerMi);
+                  const tgt = Number(targetRangeMiles);
+                  if (!Number.isFinite(tgt) || tgt <= 0) return `~${simRange} mi projected`;
+                  return simRange >= tgt
+                    ? `Meets target (~${simRange} mi ≥ ${tgt} mi)`
+                    : `${tgt - simRange} mi short of ${tgt} mi target (~${simRange} mi)`;
+                })()}
+              </strong>
+            </div>
+          </div>
+
           <div className="performance-metrics">
             <div><span>0–60 mph</span><strong>{format(result.zeroToSixtySeconds)}{result.zeroToSixtySeconds == null ? "" : " s"}</strong></div>
             <div><span>Quarter mile</span><strong>{result.quarterMile ? `${format(result.quarterMile.seconds)} s · ${format(result.quarterMile.trapSpeedMph)} mph` : "Unavailable"}</strong></div>
