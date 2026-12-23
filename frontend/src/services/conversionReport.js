@@ -521,55 +521,63 @@ export const getConversionReportSections = ({
 };
 
 export const renderConversionReport = (doc, sections) => {
-  const marginX = 20;
-  const contentWidth = 170;
-  const bottomMargin = 20;
-  const lineHeight = 6;
+  const marginX = 16;
+  const contentWidth = 178;
+  const bottomMargin = 18;
+  const lineHeight = 5.5;
   const pageHeight = doc.internal.pageSize.getHeight();
-  let y = 20;
+  let y = 18;
+
+  const sanitizePdfText = (value) => String(value ?? "")
+    .replace(/[\u2014\u2013]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u00B7/g, "|")
+    .replace(/\u2022/g, "-")
+    .replace(/[^\x09\x0A\x0D\x20-\x7E]/g, " ");
 
   const ensureSpace = (height) => {
     if (y + height > pageHeight - bottomMargin) {
       doc.addPage();
-      y = 20;
-    }
-  };
-  const writeParagraph = (text, fontSize, indent = 0) => {
-    doc.setFontSize(fontSize);
-    const wrapped = doc.splitTextToSize(text, contentWidth - indent);
-    const maxLinesPerPage = Math.max(1, Math.floor((pageHeight - bottomMargin - 20) / lineHeight));
-    for (let offset = 0; offset < wrapped.length;) {
-      const availableLines = Math.max(1, Math.floor((pageHeight - bottomMargin - y) / lineHeight));
-      if (availableLines === 0 || y + lineHeight > pageHeight - bottomMargin) {
-        doc.addPage();
-        y = 20;
-        continue;
-      }
-      const count = Math.min(availableLines, maxLinesPerPage, wrapped.length - offset);
-      ensureSpace(count * lineHeight);
-      doc.text(wrapped.slice(offset, offset + count), marginX + indent, y);
-      y += count * lineHeight;
-      offset += count;
-      if (offset < wrapped.length) {
-        doc.addPage();
-        y = 20;
-      }
+      y = 18;
     }
   };
 
-  writeParagraph("CEVOS Conversion Report", 18);
-  y += 4;
+  const writeParagraph = (text, fontSize, indent = 0, isHeading = false) => {
+    const clean = sanitizePdfText(text);
+    if (!clean.trim()) return;
+    doc.setFontSize(fontSize);
+    if (doc.setFont) doc.setFont("helvetica", isHeading ? "bold" : "normal");
+    if (doc.setTextColor) doc.setTextColor(isHeading ? 15 : 30, isHeading ? 23 : 41, isHeading ? 42 : 59);
+    const wrapped = doc.splitTextToSize(clean, Math.max(40, contentWidth - indent));
+    for (let i = 0; i < wrapped.length; i += 1) {
+      ensureSpace(lineHeight);
+      doc.text(String(wrapped[i]), marginX + indent, y);
+      y += lineHeight;
+    }
+  };
+
+  writeParagraph("CEVOS Conversion Report", 18, 0, true);
+  y += 3;
   for (const section of sections) {
-    ensureSpace(lineHeight * 2);
-    writeParagraph(section.title, 13);
-    for (const line of section.lines) writeParagraph(line, 10, line.startsWith("- ") ? 4 : 0);
+    ensureSpace(lineHeight * 3);
+    if (doc.setDrawColor && doc.line) {
+      doc.setDrawColor(203, 213, 225);
+      doc.line(marginX, y - 2, marginX + contentWidth, y - 2);
+    }
+    writeParagraph(section.title, 13, 0, true);
+    y += 1;
+    for (const line of section.lines) {
+      writeParagraph(line, 9.5, line.startsWith("- ") ? 4 : 0, false);
+    }
     y += 4;
   }
 
   const totalPages = doc.getNumberOfPages();
   for (let page = 1; page <= totalPages; page += 1) {
     doc.setPage(page);
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
+    if (doc.setTextColor) doc.setTextColor(100, 116, 139);
     doc.text(`CEVOS planning report - page ${page} of ${totalPages}`, marginX, pageHeight - 10);
   }
 };

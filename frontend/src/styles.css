@@ -4377,3 +4377,17 @@ button {
     color: #111827 !important;
   }
 }
+
+@media print {
+  body, main, section, article, .panel, .conversion-report {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  nav, button, .site-disclaimer, .cad-viewport-controls {
+    display: none !important;
+  }
+  h1, h2, h3, h4, p, li, span, strong, td, th {
+    color: #0f172a !important;
+  }
+}

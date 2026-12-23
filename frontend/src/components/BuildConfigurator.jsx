@@ -190,6 +190,15 @@ export default function BuildConfigurator({
           <button onClick={onExport}>Generate Report (PDF)</button>
           <button
             type="button"
+            onClick={() => {
+              setShowReportPreview(true);
+              setTimeout(() => window.print(), 120);
+            }}
+          >
+            Print / Save Browser PDF
+          </button>
+          <button
+            type="button"
             aria-expanded={showReportPreview}
             onClick={() => setShowReportPreview((visible) => !visible)}
           >
