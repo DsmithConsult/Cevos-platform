@@ -299,6 +299,7 @@ export const normalizeBomLineItem = (item) => {
     description: typeof item.description === "string" ? item.description : "",
     partNumber: typeof item.partNumber === "string" ? item.partNumber : "",
     supplier: typeof item.supplier === "string" ? item.supplier : "",
+    supplierUrl: typeof item.supplierUrl === "string" ? item.supplierUrl : "",
     quantity: Number.isFinite(quantity) && quantity >= 0 ? quantity : 1,
     unit: typeof item.unit === "string" && item.unit ? item.unit : "ea",
     lineStatus: BOM_LINE_STATUSES.includes(item.lineStatus) ? item.lineStatus : "Pending",
