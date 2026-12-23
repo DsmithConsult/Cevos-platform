@@ -8,11 +8,14 @@ import {
 
 export default function BomWorkspace({
   items = [],
+  suppliers = [],
+  quotes = [],
   tasks = [],
   evidenceRecords = [],
   onUpdateLine,
   onAddLine,
   onRemoveLine,
+  onUpdateQuote,
   onSyncCosts,
   onNavigate,
 }) {
@@ -126,6 +129,46 @@ export default function BomWorkspace({
                   Supplier
                   <input aria-label={`${item.id} supplier`} value={item.supplier} onChange={(event) => onUpdateLine(item.id, "supplier", event.target.value)} />
                 </label>
+                {quotes.length > 0 && (
+                  <label>
+                    Apply supplier quote ({quotes.filter((q) => q.bomLineId === item.id).length} linked)
+                    <select
+                      aria-label={`${item.id} supplier quote`}
+                      value={quotes.find((q) => q.bomLineId === item.id && Number(q.amount) > 0)?.id || ""}
+                      onChange={(event) => {
+                        const selectedQuote = quotes.find((q) => q.id === event.target.value);
+                        if (!selectedQuote) return;
+                        const supName = suppliers.find((s) => s.id === selectedQuote.supplierId)?.name || item.supplier;
+                        const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+                        const hasAmount = Number.isFinite(Number(selectedQuote.amount)) && Number(selectedQuote.amount) > 0;
+                        const unitCost = hasAmount ? Number((Number(selectedQuote.amount) / qty).toFixed(2)) : item.unitCost;
+                        onUpdateLine(item.id, {
+                          supplier: supName,
+                          unitCost,
+                          currency: selectedQuote.currency || item.currency,
+                          lineStatus: hasAmount ? "Selected" : item.lineStatus,
+                          sourcingStatus: selectedQuote.status === "Approved" ? "Ordered" : "Quoted",
+                        });
+                        if (onUpdateQuote && selectedQuote.bomLineId !== item.id) {
+                          onUpdateQuote(selectedQuote.id, "bomLineId", item.id);
+                        }
+                      }}
+                    >
+                      <option value="">Select supplier quote to apply...</option>
+                      {quotes.map((quote) => {
+                        const supName = suppliers.find((s) => s.id === quote.supplierId)?.name || "Unassigned supplier";
+                        const priceTag = Number.isFinite(Number(quote.amount)) && Number(quote.amount) > 0
+                          ? ` · ${quote.currency || "USD"} ${Number(quote.amount).toLocaleString()}`
+                          : " · Price pending";
+                        return (
+                          <option key={quote.id} value={quote.id}>
+                            {quote.quoteNumber || quote.id} — {supName}{priceTag} ({quote.status})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                )}
                 <label>
                   Quantity
                   <input aria-label={`${item.id} quantity`} type="number" min="0" step="1" value={item.quantity} onChange={(event) => onUpdateLine(item.id, "quantity", event.target.value)} />
@@ -195,6 +238,7 @@ export default function BomWorkspace({
 
       {onNavigate && (
         <footer className="bom-workspace-actions">
+          <button type="button" onClick={() => onNavigate("procurement")}>Manage supplier quotes</button>
           <button type="button" onClick={() => onNavigate("tasks")}>Review linked tasks</button>
           <button type="button" onClick={() => onNavigate("evidence")}>Review evidence</button>
           <button type="button" onClick={() => onNavigate("report")}>Open package report</button>

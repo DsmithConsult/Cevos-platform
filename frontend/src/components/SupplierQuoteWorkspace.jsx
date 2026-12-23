@@ -24,6 +24,7 @@ export default function SupplierQuoteWorkspace({
   onAddQuote,
   onRemoveQuote,
   onUpdateBomLine,
+  onAddBomLine,
   onNavigate,
 }) {
   const [appliedQuoteId, setAppliedQuoteId] = useState(null);
@@ -429,12 +430,40 @@ export default function SupplierQuoteWorkspace({
                           onUpdateBomLine(quote.bomLineId, {
                             unitCost,
                             ...(supName ? { supplier: supName } : {}),
+                            lineStatus: "Selected",
                             sourcingStatus: quote.status === "Approved" ? "Ordered" : "Quoted",
                           });
                           setAppliedQuoteId(quote.id);
                         }}
                       >
                         {appliedQuoteId === quote.id ? "Applied to BOM" : "Apply price to BOM"}
+                      </button>
+                    )}
+                    {onAddBomLine && !quote.bomLineId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newBomId = `bom-${Date.now().toString(36)}`;
+                          const supName = suppliers.find((s) => s.id === quote.supplierId)?.name || "";
+                          const hasAmount = Number.isFinite(Number(quote.amount)) && Number(quote.amount) > 0;
+                          const desc = String(quote.notes || "").split("—")[0].trim() || quote.quoteNumber || "Quoted component";
+                          onAddBomLine({
+                            id: newBomId,
+                            category: "Other",
+                            description: desc,
+                            supplier: supName,
+                            quantity: 1,
+                            unitCost: hasAmount ? Number(quote.amount) : null,
+                            currency: quote.currency || "USD",
+                            lineStatus: hasAmount ? "Selected" : "Estimated",
+                            sourcingStatus: quote.status === "Approved" ? "Ordered" : "Quoted",
+                            notes: quote.notes || "",
+                          });
+                          onUpdateQuote(quote.id, "bomLineId", newBomId);
+                          setAppliedQuoteId(quote.id);
+                        }}
+                      >
+                        Create BOM line from quote
                       </button>
                     )}
                     <button type="button" onClick={() => onRemoveQuote(quote.id)}>Remove quote</button>

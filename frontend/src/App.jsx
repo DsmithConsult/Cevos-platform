@@ -387,18 +387,22 @@ export default function App() {
           {build.selectedVehicle && activeStage === "bom" && (
             <BomWorkspace
               items={build.projectBomLines}
+              suppliers={build.suppliers}
+              quotes={build.quotes}
               tasks={build.conversionTasks}
               evidenceRecords={build.engineeringTraceabilityRecords}
               onUpdateLine={build.updateProjectBomLine}
               onAddLine={build.addProjectBomLine}
               onRemoveLine={build.removeProjectBomLine}
+              onUpdateQuote={build.updateQuote}
               onSyncCosts={(categoryTotals) => {
                 Object.entries(categoryTotals).forEach(([catId, total]) => {
                   build.updateConversionCostInputField(`lineItems.${catId}.expected`, total);
                 });
               }}
               onNavigate={(destination) => {
-                if (destination === "tasks") setActiveStage("tasks");
+                if (destination === "procurement") setActiveStage("procurement");
+                else if (destination === "tasks") setActiveStage("tasks");
                 else if (destination === "evidence") setActiveStage("evidence");
                 else setActiveStage("report");
               }}
@@ -419,6 +423,7 @@ export default function App() {
               onAddQuote={build.addQuote}
               onRemoveQuote={build.removeQuote}
               onUpdateBomLine={build.updateProjectBomLine}
+              onAddBomLine={build.addProjectBomLine}
               onNavigate={(destination) => {
                 if (destination === "bom") setActiveStage("bom");
                 else if (destination === "tasks") setActiveStage("tasks");
