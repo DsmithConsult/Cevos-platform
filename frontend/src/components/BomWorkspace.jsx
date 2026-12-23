@@ -136,7 +136,7 @@ export default function BomWorkspace({
                   Supplier / Product URL
                   <input
                     aria-label={`${item.id} supplier URL`}
-                    type="url"
+                    type="text"
                     inputMode="url"
                     placeholder="https://..."
                     value={item.supplierUrl || ""}
