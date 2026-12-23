@@ -58,8 +58,8 @@ import {
   normalizeProjectBom,
   normalizeProjectBomLines,
   updateProjectBomLine,
-  addProjectBomLine,
-  removeProjectBomLine,
+  addProjectBomLine as addProjectBomLineRecord,
+  removeProjectBomLine as removeProjectBomLineRecord,
   QX60_CRITICAL_CONFLICTS,
   updateConversionTaskRecord,
   updateProjectBomItem,
@@ -77,14 +77,14 @@ import {
 } from "../services/engineeringTraceability";
 import { resolveProjectVehicle } from "../services/projectConfiguration";
 import {
-  addQuote,
-  addSupplier,
+  addQuote as addQuoteRecord,
+  addSupplier as addSupplierRecord,
   normalizeQuotes,
   normalizeSuppliers,
-  removeQuote,
-  removeSupplier,
-  updateQuote,
-  updateSupplier,
+  removeQuote as removeQuoteRecord,
+  removeSupplier as removeSupplierRecord,
+  updateQuote as updateQuoteRecord,
+  updateSupplier as updateSupplierRecord,
 } from "../services/procurement.js";
 import { mergeMotorConfiguration, updateMotorConfiguration } from "../services/motorConfiguration.js";
 
@@ -443,28 +443,28 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setProjectBomLines((current) => updateProjectBomLine(current, itemId, { [field]: value }));
   };
   const addProjectBomLine = (overrides = {}) => {
-    setProjectBomLines((current) => addProjectBomLine(current, overrides));
+    setProjectBomLines((current) => addProjectBomLineRecord(current, overrides));
   };
   const removeProjectBomLine = (itemId) => {
-    setProjectBomLines((current) => removeProjectBomLine(current, itemId));
+    setProjectBomLines((current) => removeProjectBomLineRecord(current, itemId));
   };
   const updateSupplier = (supplierId, field, value) => {
-    setSuppliers((current) => updateSupplier(current, supplierId, { [field]: value }));
+    setSuppliers((current) => updateSupplierRecord(current, supplierId, { [field]: value }));
   };
   const addSupplier = (overrides = {}) => {
-    setSuppliers((current) => addSupplier(current, overrides));
+    setSuppliers((current) => addSupplierRecord(current, overrides));
   };
   const removeSupplier = (supplierId) => {
-    setSuppliers((current) => removeSupplier(current, supplierId));
+    setSuppliers((current) => removeSupplierRecord(current, supplierId));
   };
   const updateQuote = (quoteId, field, value) => {
-    setQuotes((current) => updateQuote(current, quoteId, { [field]: value }));
+    setQuotes((current) => updateQuoteRecord(current, quoteId, { [field]: value }));
   };
   const addQuote = (overrides = {}) => {
-    setQuotes((current) => addQuote(current, overrides));
+    setQuotes((current) => addQuoteRecord(current, overrides));
   };
   const removeQuote = (quoteId) => {
-    setQuotes((current) => removeQuote(current, quoteId));
+    setQuotes((current) => removeQuoteRecord(current, quoteId));
   };
   const updateConflictDisposition = (conflictId, field, value) => {
     setConflictDispositions((current) => ({
