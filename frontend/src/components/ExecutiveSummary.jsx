@@ -1,10 +1,11 @@
+import { simulatePerformance } from "../services/performanceSimulator";
 const LABOR_COST = 125 * 80;
 const ENGINEERING_REVIEW_COST = 1500;
 const MISCELLANEOUS_COMPONENTS_COST = 2500;
 
 const formatCurrency = (value) => `$${Math.round(value).toLocaleString()}`;
 
-export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, estimatedCost, conversionCostEstimate, selectedBattery, selectedMotor }) {
+export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, estimatedCost, conversionCostEstimate, selectedBattery, selectedMotor, performanceTargets, weightBalanceEstimate, rangeInputs }) {
   if (!vehicle) return null;
 
   const hasComponentPrices = selectedBattery?.cost !== null && selectedBattery?.cost !== undefined
@@ -21,6 +22,11 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
     notAssessed: [],
   };
   const risks = [...review.findings, ...review.notAssessed];
+  const simPerf = selectedVehicle && selectedBattery && selectedMotor
+    ? simulatePerformance({ vehicle, battery: selectedBattery, motor: selectedMotor, weightBalanceEstimate, rangeInputs })
+    : null;
+  const targetRange = Number(performanceTargets?.targetRangeMiles);
+  const targetZeroToSixty = Number(performanceTargets?.targetZeroToSixtySec);
   const nextSteps = [
     "Review component specifications and vehicle measurements with a qualified engineer.",
     "Complete cooling, high-voltage wiring, and safety disconnect design reviews.",
@@ -53,6 +59,27 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
           <p className="executive-status status-yellow"><span className="status-dot" />{review.label}</p>
           <p>Not an engineering approval.</p>
         </article>
+        {(Number.isFinite(targetRange) || Number.isFinite(targetZeroToSixty)) && (
+          <article className="executive-summary-card">
+            <h3>Build Design Targets</h3>
+            {Number.isFinite(targetRange) && targetRange > 0 && (
+              <p>
+                <strong>Range Target:</strong> {targetRange} mi
+                {Number.isFinite(estimatedRange) && estimatedRange > 0
+                  ? (estimatedRange >= targetRange ? ` (Met: ${estimatedRange} mi)` : ` (${targetRange - estimatedRange} mi short)`)
+                  : ""}
+              </p>
+            )}
+            {Number.isFinite(targetZeroToSixty) && targetZeroToSixty > 0 && (
+              <p>
+                <strong>0–60 mph Target:</strong> {targetZeroToSixty.toFixed(1)} s
+                {Number.isFinite(simPerf?.zeroToSixtySeconds)
+                  ? ` (Sim: ${simPerf.zeroToSixtySeconds.toFixed(1)} s — ${simPerf.zeroToSixtySeconds <= targetZeroToSixty ? "Met" : `+${(simPerf.zeroToSixtySeconds - targetZeroToSixty).toFixed(1)}s`})`
+                  : ""}
+              </p>
+            )}
+          </article>
+        )}
         <article className="executive-summary-card">
           <h3>Total Cost</h3>
           <strong className="executive-metric">{totalCost === null ? "Not available" : formatCurrency(totalCost)}</strong>

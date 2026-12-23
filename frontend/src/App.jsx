@@ -439,6 +439,8 @@ export default function App() {
               battery={build.selectedBattery}
               motor={build.selectedMotor}
               weightBalanceEstimate={build.weightBalanceEstimate}
+              performanceTargets={build.performanceTargets}
+              onUpdatePerformanceTarget={build.updatePerformanceTarget}
             />
           )}
 

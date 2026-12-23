@@ -45,10 +45,19 @@ function Chart({ title, points, xKey, series, xLabel, yLabel }) {
 
 const format = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : "Unavailable";
 
-export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs }) {
+export default function PerformanceSimulatorWorkspace({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs, performanceTargets, onUpdatePerformanceTarget }) {
   const [assumptions, setAssumptions] = useState({ ...DEFAULT_PERFORMANCE_ASSUMPTIONS });
-  const [targetRangeMiles, setTargetRangeMiles] = useState(240);
-  const [targetZeroToSixtySec, setTargetZeroToSixtySec] = useState(7.0);
+  const [localTargets, setLocalTargets] = useState({ targetRangeMiles: 240, targetZeroToSixtySec: 7.0 });
+  const targetRangeMiles = performanceTargets?.targetRangeMiles ?? localTargets.targetRangeMiles;
+  const targetZeroToSixtySec = performanceTargets?.targetZeroToSixtySec ?? localTargets.targetZeroToSixtySec;
+  const setTargetRangeMiles = (val) => {
+    setLocalTargets((cur) => ({ ...cur, targetRangeMiles: val }));
+    onUpdatePerformanceTarget?.("targetRangeMiles", val);
+  };
+  const setTargetZeroToSixtySec = (val) => {
+    setLocalTargets((cur) => ({ ...cur, targetZeroToSixtySec: val }));
+    onUpdatePerformanceTarget?.("targetZeroToSixtySec", val);
+  };
   const result = simulatePerformance({ vehicle, battery, motor, weightBalanceEstimate, rangeInputs, assumptions });
   const change = (field, value) => setAssumptions((current) => ({ ...current, [field]: value === "" ? "" : Number(value) }));
   return <section className="performance-workspace" aria-labelledby="performance-heading">

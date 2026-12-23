@@ -187,6 +187,16 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
   });
   const [weightBalanceInputs, setWeightBalanceInputs] = useState({ ...EMPTY_WEIGHT_BALANCE_INPUTS });
   const [rangeInputs, setRangeInputs] = useState({ ...DEFAULT_RANGE_INPUTS });
+  const [performanceTargets, setPerformanceTargets] = useState({
+    targetRangeMiles: 240,
+    targetZeroToSixtySec: 7.0,
+  });
+  const updatePerformanceTarget = (field, value) => {
+    setPerformanceTargets((current) => ({
+      ...current,
+      [field]: value === "" ? "" : Number(value),
+    }));
+  };
   const [conversionCostInputs, setConversionCostInputs] = useState(
     () => createDefaultConversionCostInputs(null, null),
   );
@@ -278,6 +288,7 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setProjectName(vehicle ? `${vehicle.make} ${vehicle.model} Build` : "");
     setWeightBalanceInputs({ ...EMPTY_WEIGHT_BALANCE_INPUTS });
     setRangeInputs({ ...DEFAULT_RANGE_INPUTS });
+    setPerformanceTargets({ targetRangeMiles: 240, targetZeroToSixtySec: 7.0 });
     setConversionCostInputs({
       ...createDefaultConversionCostInputs(null, null),
       vehicleClass: inferVehicleClass(vehicle),
@@ -725,6 +736,11 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setQuotes(normalizeQuotes(project.quotes));
     setWeightBalanceInputs({ ...EMPTY_WEIGHT_BALANCE_INPUTS, ...(project.weightBalanceInputs || {}) });
     setRangeInputs({ ...DEFAULT_RANGE_INPUTS, ...(project.rangeInputs || {}) });
+    setPerformanceTargets({
+      targetRangeMiles: 240,
+      targetZeroToSixtySec: 7.0,
+      ...(project.performanceTargets || {}),
+    });
     const defaultCostInputs = mergeConversionCostInputs(
       battery,
       motor,
@@ -908,6 +924,7 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       compatibilityEngineeringInputs: structuredClone(compatibilityEngineeringInputs),
       engineeringCompletionRecords: structuredClone(engineeringCompletionRecords),
       rangeInputs: structuredClone(rangeInputs),
+      performanceTargets: structuredClone(performanceTargets),
       conversionCostInputs: structuredClone(conversionCostInputs),
       rangeCalculation: structuredClone(rangeEstimate),
       costCalculation: structuredClone(conversionCostEstimate),
@@ -981,5 +998,5 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     doc.save("CEVOS-Conversion-Report.pdf");
   };
 
-  return { selectedVehicle, selectedBattery, selectedMotor, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, applyBatteryLayoutPreset, cadPlacementOffsets: getCadPlacementOffsets(weightBalanceInputs), updateCadPlacement, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
+  return { selectedVehicle, selectedBattery, selectedMotor, performanceTargets, updatePerformanceTarget, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, applyBatteryLayoutPreset, cadPlacementOffsets: getCadPlacementOffsets(weightBalanceInputs), updateCadPlacement, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
 }

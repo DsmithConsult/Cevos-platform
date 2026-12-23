@@ -185,6 +185,9 @@ export default function BuildConfigurator({
           conversionCostEstimate={build.conversionCostEstimate}
           selectedBattery={build.selectedBattery}
           selectedMotor={build.selectedMotor}
+          performanceTargets={build.performanceTargets}
+          weightBalanceEstimate={build.weightBalanceEstimate}
+          rangeInputs={build.rangeInputs}
         />
         {showReportPreview && <>
           <ConversionReport projectName={build.currentBuild.name} projectStatus={build.buildReadinessStatus} buildReadinessStatus={build.buildReadinessStatus} readiness={build.readinessEvaluation} blockers={build.projectBlockers} conversionTasks={build.conversionTasks} projectBom={build.projectBom} projectBomLines={build.projectBomLines} suppliers={build.suppliers} quotes={build.quotes} engineeringTraceabilityRecords={build.engineeringTraceabilityRecords} projectId={build.projectRevision.projectUid} projectRevision={build.projectRevision.revision} revisionId={build.projectRevision.revisionId} selectedVehicle={build.selectedVehicle} selectedBattery={build.selectedBattery} selectedMotor={build.selectedMotor} estimatedRange={build.estimatedRange} batteryRangeEstimate={build.legacyRangeEstimate} rangeEstimate={build.rangeEstimate} rangeInputs={build.rangeInputs} conversionCostInputs={build.conversionCostInputs} conversionCostEstimate={build.conversionCostEstimate} estimatedCost={build.estimatedCost} assessment={build.compatibilityAssessment} weightBalanceInputs={build.weightBalanceInputs} weightBalanceEstimate={build.weightBalanceEstimate} bom={build.bom} engineeringCompletionEntries={build.engineeringCompletionEntries} />
