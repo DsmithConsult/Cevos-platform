@@ -69,7 +69,7 @@ export default function SupplierQuoteWorkspace({
         <div className="procurement-actions">
           <button type="button" onClick={() => onAddSupplier({ name: "New supplier" })}>Add supplier</button>
           <button type="button" onClick={() => setImportOpen((open) => !open)}>
-            {importOpen ? "Close URL importer" : "Import from URL / Alibaba"}
+            {importOpen ? "Close URL importer" : "Import from Alibaba / eBay / URL"}
           </button>
           <button type="button" onClick={() => onAddQuote({ status: "Draft" })}>Add quote</button>
           {summary.missingQuotes > 0 && (
@@ -115,7 +115,7 @@ export default function SupplierQuoteWorkspace({
             <input
               type="url"
               aria-label="Supplier or product URL"
-              placeholder="https://alibaba.com..."
+              placeholder="https://alibaba.com... or https://ebay.com..."
               value={importUrl}
               onChange={(event) => setImportUrl(event.target.value)}
             />
@@ -125,7 +125,7 @@ export default function SupplierQuoteWorkspace({
             <textarea
               rows={3}
               aria-label="Optional listing text snippet"
-              placeholder="Paste product title, company name, US $1,250.00, Min. Order: 1 Set, Lead time: 15 days..."
+              placeholder="Alibaba: CTS 330V 100Ah LiFePO4, US $3,200, MOQ: 1, DDP, Lead time: 20 days | eBay: Tesla Model S Module, Used, $850 + $120 shipping..."
               value={importSnippet}
               onChange={(event) => setImportSnippet(event.target.value)}
             />
@@ -155,21 +155,36 @@ export default function SupplierQuoteWorkspace({
                   name: parsed.supplierName,
                   website: parsed.website,
                   status: "Prospect",
-                  notes: [parsed.itemTitle && `Listing: ${parsed.itemTitle}`, parsed.leadTime && `Lead time: ${parsed.leadTime}`]
-                    .filter(Boolean)
-                    .join(" · "),
+                  notes: [
+                    `Channel: ${parsed.channel}`,
+                    parsed.itemId && `ID #${parsed.itemId}`,
+                    parsed.itemTitle && `Listing: ${parsed.itemTitle}`,
+                    parsed.condition && `Condition: ${parsed.condition}`,
+                    parsed.incoterm && `Terms: ${parsed.incoterm}`,
+                    parsed.leadTime && `Lead time: ${parsed.leadTime}`,
+                  ].filter(Boolean).join(" · "),
                 });
                 if (importBomLineId || parsed.unitPrice !== null) {
-                  const totalAmount = parsed.unitPrice !== null ? Number((parsed.unitPrice * parsed.quantity).toFixed(2)) : null;
+                  const baseAmount = parsed.unitPrice !== null ? parsed.unitPrice * parsed.quantity : null;
+                  const totalAmount = baseAmount !== null
+                    ? Number((baseAmount + (parsed.shippingCost || 0)).toFixed(2))
+                    : null;
+                  const prefix = parsed.channel === "Alibaba" ? "ALI" : parsed.channel === "eBay" ? "EBAY" : "WEB";
                   onAddQuote({
                     supplierId: newSupplierId,
                     bomLineId: importBomLineId || "",
-                    quoteNumber: `WEB-${quotes.length + 1}`,
+                    quoteNumber: `${prefix}-${quotes.length + 1}`,
                     amount: totalAmount,
                     currency: "USD",
-                    terms: [parsed.quantity > 1 && `MOQ ${parsed.quantity}`, parsed.leadTime && `Lead ${parsed.leadTime}`]
-                      .filter(Boolean)
-                      .join(" · "),
+                    sourceUrl: parsed.website,
+                    terms: [
+                      parsed.channel,
+                      parsed.condition,
+                      parsed.incoterm,
+                      parsed.quantity > 1 && `MOQ ${parsed.quantity}`,
+                      parsed.freeShipping ? "Free shipping" : (parsed.shippingCost > 0 && `+${parsed.shippingCost} shipping`),
+                      parsed.leadTime && `Lead ${parsed.leadTime}`,
+                    ].filter(Boolean).join(" · "),
                     status: totalAmount !== null ? "Received" : "Draft",
                     notes: [parsed.itemTitle, parsed.website].filter(Boolean).join(" — "),
                   });

@@ -220,72 +220,88 @@ const toTitleCase = (raw) => raw
 
 export const parseSupplierListing = ({ url = "", snippet = "" } = {}) => {
   const cleanUrl = String(url || "").trim();
-  const text = String(snippet || "").trim();
-  let supplierName = "";
-  let itemTitle = "";
-  let unitPrice = null;
-  let quantity = 1;
-  let leadTime = "";
+  const cleanSnippet = String(snippet || "").trim();
+  const lines = cleanSnippet.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
+  let channel = "Direct / Web";
+  let urlSlugTitle = "";
+  let inferredSupplierFromSlug = "";
+  let itemId = "";
+
+  if (/alibaba\.com/i.test(cleanUrl)) {
+    channel = "Alibaba";
+    const slugMatch = cleanUrl.match(/\/product-detail\/([^_/?#]+)(?:_(\d+))?/i);
+    if (slugMatch?.[1]) {
+      urlSlugTitle = decodeURIComponent(slugMatch[1]).replace(/[-+]+/g, " ").trim();
+      const firstToken = urlSlugTitle.split(/\s+/)[0] || "";
+      if (/^[A-Z0-9]{2,12}$/.test(firstToken)) inferredSupplierFromSlug = firstToken;
+    }
+    if (slugMatch?.[2]) itemId = slugMatch[2];
+  } else if (/ebay\./i.test(cleanUrl)) {
+    channel = "eBay";
+    const ebayMatch = cleanUrl.match(/\/itm\/(?:([^/?#]+)\/)?(\d{9,15})/i);
+    if (ebayMatch?.[1]) {
+      urlSlugTitle = decodeURIComponent(ebayMatch[1]).replace(/[-+]+/g, " ").trim();
+    }
+    if (ebayMatch?.[2]) itemId = ebayMatch[2];
+  }
+
+  let supplierName = inferredSupplierFromSlug;
   if (cleanUrl) {
     try {
-      const parsed = new URL(cleanUrl.startsWith("http") ? cleanUrl : `https://${cleanUrl}`);
-      const host = parsed.hostname.toLowerCase();
-      if (host.endsWith(".en.alibaba.com") || host.endsWith(".alibaba.com")) {
-        const sub = host.split(".")[0];
-        if (sub && sub !== "www" && sub !== "m" && sub !== "offer") {
-          supplierName = toTitleCase(sub);
-        }
-      } else {
-        const domainBase = host.replace(/^www\./, "").split(".")[0];
-        if (domainBase) supplierName = toTitleCase(domainBase);
-      }
-      const productMatch = parsed.pathname.match(/\/product-detail\/([^_/]+)/i);
-      if (productMatch?.[1]) {
-        itemTitle = toTitleCase(decodeURIComponent(productMatch[1]));
+      const parsedUrl = new URL(/^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`);
+      const host = parsedUrl.hostname.replace(/^www\./i, "");
+      if (host.endsWith(".en.alibaba.com")) {
+        supplierName = host.replace(".en.alibaba.com", "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      } else if (!supplierName && !/^(www\.)?(alibaba|ebay)\./i.test(host)) {
+        supplierName = host.split(".")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      } else if (!supplierName && channel === "eBay") {
+        supplierName = "eBay Seller";
+      } else if (!supplierName && channel === "Alibaba") {
+        supplierName = "Alibaba Supplier";
       }
     } catch {
-      // Ignore malformed URL during typing
+      // ignore malformed URL
     }
   }
 
-  if (text) {
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const companyLine = lines.find((l) => /\b(co\.,?\s*ltd|limited|technology|tech|corp|inc|power|motor|battery|energy)\b/i.test(l) && l.length <= 90);
-    if (companyLine) supplierName = companyLine;
+  const sellerMatch = cleanSnippet.match(/(?:seller|store|company|manufacturer|supplier)\s*[:\-]\s*([^\n|·]+)/i);
+  if (sellerMatch?.[1]) supplierName = sellerMatch[1].trim();
+  if (!supplierName) supplierName = lines[0] || "Web Supplier";
 
-    if (!itemTitle && lines[0]) {
-      itemTitle = lines[0].slice(0, 120);
-    }
+  const priceMatch = cleanSnippet.match(/(?:US\s*)?\$\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+  const unitPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, "")) : null;
 
-    const priceMatch = text.match(/(?:US\s*)?\$\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
-    if (priceMatch?.[1]) {
-      const parsedPrice = Number(priceMatch[1].replace(/,/g, ""));
-      if (Number.isFinite(parsedPrice) && parsedPrice > 0) unitPrice = parsedPrice;
-    }
+  const shippingMatch = cleanSnippet.match(/(?:\+\s*|shipping\s*[:\-]?\s*)(?:US\s*)?\$\s*([0-9,]+(?:\.[0-9]{1,2})?)/i);
+  const freeShipping = /free\s+shipping/i.test(cleanSnippet);
+  const shippingCost = freeShipping ? 0 : (shippingMatch ? Number(shippingMatch[1].replace(/,/g, "")) : null);
 
-    const moqMatch = text.match(/(?:min\.?\s*order|moq)\s*:?\s*([0-9]+)/i);
-    if (moqMatch?.[1]) {
-      const parsedQty = Number(moqMatch[1]);
-      if (Number.isFinite(parsedQty) && parsedQty >= 1) quantity = parsedQty;
-    }
+  const moqMatch = cleanSnippet.match(/(?:min\.?\s*order|moq)\s*[:\-]?\s*(\d+)/i);
+  const quantity = moqMatch ? Math.max(1, Number(moqMatch[1])) : 1;
 
-    const leadMatch = text.match(/(?:lead\s*time|delivery)\s*:?\s*([0-9]+(?:\s*[-–]\s*[0-9]+)?\s*(?:days?|weeks?))/i);
-    if (leadMatch?.[1]) {
-      leadTime = leadMatch[1].trim();
-    }
-  }
+  const leadMatch = cleanSnippet.match(/(?:lead\s*time|delivery|est\.?\s*delivery)\s*[:\-]?\s*([^\n.;]+)/i);
+  const leadTime = leadMatch ? leadMatch[1].trim() : "";
 
-  const normalizedUrl = cleanUrl
-    ? (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://") ? cleanUrl : `https://${cleanUrl}`)
-    : "";
+  const incotermMatch = cleanSnippet.match(/\b(DDP|DDU|CIF|FOB|EXW|DAP)\b/i);
+  const incoterm = incotermMatch ? incotermMatch[1].toUpperCase() : "";
+
+  const conditionMatch = cleanSnippet.match(/\b(Brand New|New|Used|Remanufactured|Refurbished|Salvage|For parts)\b/i);
+  const condition = conditionMatch ? conditionMatch[1] : "";
+
+  const itemTitle = lines.find((l) => !/^https?:\/\//i.test(l) && l.length > 4) || urlSlugTitle || "";
 
   return {
-    supplierName: supplierName || "Imported Supplier",
-    website: normalizedUrl,
+    channel,
+    itemId,
+    supplierName,
+    website: cleanUrl,
     itemTitle,
     unitPrice,
+    shippingCost,
+    freeShipping,
     quantity,
     leadTime,
+    incoterm,
+    condition,
   };
 };
