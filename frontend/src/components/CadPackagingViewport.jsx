@@ -208,7 +208,7 @@ function ViewControls({ exterior, cameraPreset }) {
   return <OrbitControls ref={controls} makeDefault minDistance={0.5} maxDistance={distance * 3} />;
 }
 
-function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, onInspect, cameraPreset }) {
+function Scene({ configuration, weightBalanceInputs, batteryOffset, motorOffset, explode, wireframe, onInspect, cameraPreset }) {
   const exterior = configuration?.vehicleGeometry?.exteriorDimensions ?? {};
   const archetype = getSilhouetteArchetype(configuration?.vehicle, exterior);
   const packaging = configuration?.packagingInputs ?? {};
@@ -233,9 +233,24 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
   const requiredLength = batteryLength + (2 * (mmToMeters(clearance.lengthMm) ?? 0)) + (Math.abs(batteryOffset.x || 0) * MM_TO_M * 2);
   const requiredWidth = batteryWidth + (2 * (mmToMeters(clearance.widthMm) ?? 0)) + (Math.abs(batteryOffset.y || 0) * MM_TO_M * 2);
   const requiredHeight = batteryHeight + (2 * (mmToMeters(clearance.heightMm) ?? 0)) + (Math.abs(batteryOffset.z || 0) * MM_TO_M * 2);
-  const isSplitLayout = packaging.enclosureLayout === "split-multi-zone" && Array.isArray(packaging.installationZones) && packaging.installationZones.length > 0;
+  const presetId = weightBalanceInputs?.batteryInstallationPreset || "";
+  const presetZonesMap = {
+    "2-zone-tunnel-rear": [
+      { zoneName: "Tunnel Spine Pack", lengthMm: 1650, widthMm: 420, heightMm: 190, pos: [-0.05, 0.20, 0] },
+      { zoneName: "Rear Cargo Well Pack", lengthMm: 1100, widthMm: 880, heightMm: 210, pos: [-vehicleLength * 0.30, 0.22, 0] },
+    ],
+    "3-zone-front-tunnel-rear": [
+      { zoneName: "Front Bay Cradle", lengthMm: 850, widthMm: 700, heightMm: 240, pos: [vehicleLength * 0.24, 0.40, 0] },
+      { zoneName: "Center Tunnel Spine", lengthMm: 1750, widthMm: 450, heightMm: 200, pos: [-0.05, 0.20, 0] },
+      { zoneName: "Rear Fuel/Cargo Well", lengthMm: 1150, widthMm: 900, heightMm: 220, pos: [-vehicleLength * 0.30, 0.22, 0] },
+    ],
+  };
+  const activePresetZones = presetId === "1-zone-underfloor"
+    ? null
+    : (presetZonesMap[presetId] || (packaging.enclosureLayout === "split-multi-zone" && Array.isArray(packaging.installationZones) && packaging.installationZones.length > 0 ? packaging.installationZones : null));
+  const isSplitLayout = Array.isArray(activePresetZones) && activePresetZones.length > 0;
   const splitZones = isSplitLayout
-    ? packaging.installationZones.map((zone, idx) => {
+    ? activePresetZones.map((zone, idx) => {
         const zl = mmToMeters(zone.lengthMm) ?? 0.8;
         const zw = mmToMeters(zone.widthMm) ?? 0.6;
         const zh = mmToMeters(zone.heightMm) ?? 0.2;
@@ -244,7 +259,7 @@ function Scene({ configuration, batteryOffset, motorOffset, explode, wireframe, 
         return {
           name: zone.zoneName || `Battery Zone ${idx + 1}`,
           dimensions: [zl, zh, zw],
-          position: [defaultX, defaultY, 0],
+          position: zone.pos || [defaultX, defaultY, 0],
           rawDimensions: { lengthMm: zone.lengthMm, widthMm: zone.widthMm, heightMm: zone.heightMm },
         };
       })
@@ -386,7 +401,7 @@ function WebGlFallback({ configuration }) {
   );
 }
 
-export default function CadPackagingViewport({ configuration = {}, batteryOffset = { x: 0, y: 0, z: 0 }, motorOffset = { x: 0, y: 0, z: 0 }, onPlacementChange }) {
+export default function CadPackagingViewport({ configuration = {}, weightBalanceInputs, batteryOffset = { x: 0, y: 0, z: 0 }, motorOffset = { x: 0, y: 0, z: 0 }, onPlacementChange }) {
   const [explode, setExplode] = useState(1);
   const [wireframe, setWireframe] = useState(false);
   const [cameraPreset, setCameraPreset] = useState("iso");
@@ -468,7 +483,7 @@ export default function CadPackagingViewport({ configuration = {}, batteryOffset
               gl.domElement.setAttribute("role", "img");
             }}
           >
-            <Scene configuration={configuration} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} cameraPreset={cameraPreset} />
+            <Scene configuration={configuration} weightBalanceInputs={weightBalanceInputs} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} cameraPreset={cameraPreset} />
           </Canvas>
         ) : (
           <WebGlFallback configuration={configuration} />

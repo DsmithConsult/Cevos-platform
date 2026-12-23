@@ -304,6 +304,7 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
 
       <CadPackagingViewport
         configuration={configuration}
+        weightBalanceInputs={weightBalanceInputs}
         batteryOffset={batteryOffset}
         motorOffset={motorOffset}
         onPlacementChange={handlePlacementChange}
