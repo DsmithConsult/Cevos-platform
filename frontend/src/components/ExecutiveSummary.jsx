@@ -1,4 +1,3 @@
-import { simulatePerformance } from "../services/performanceSimulator";
 const LABOR_COST = 125 * 80;
 const ENGINEERING_REVIEW_COST = 1500;
 const MISCELLANEOUS_COMPONENTS_COST = 2500;
@@ -22,9 +21,6 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
     notAssessed: [],
   };
   const risks = [...review.findings, ...review.notAssessed];
-  const simPerf = selectedVehicle && selectedBattery && selectedMotor
-    ? simulatePerformance({ vehicle, battery: selectedBattery, motor: selectedMotor, weightBalanceEstimate, rangeInputs })
-    : null;
   const targetRange = Number(performanceTargets?.targetRangeMiles);
   const targetZeroToSixty = Number(performanceTargets?.targetZeroToSixtySec);
   const nextSteps = [
@@ -73,9 +69,7 @@ export default function ExecutiveSummary({ vehicle, assessment, estimatedRange, 
             {Number.isFinite(targetZeroToSixty) && targetZeroToSixty > 0 && (
               <p>
                 <strong>0–60 mph Target:</strong> {targetZeroToSixty.toFixed(1)} s
-                {Number.isFinite(simPerf?.zeroToSixtySeconds)
-                  ? ` (Sim: ${simPerf.zeroToSixtySeconds.toFixed(1)} s — ${simPerf.zeroToSixtySeconds <= targetZeroToSixty ? "Met" : `+${(simPerf.zeroToSixtySeconds - targetZeroToSixty).toFixed(1)}s`})`
-                  : ""}
+                ""
               </p>
             )}
           </article>

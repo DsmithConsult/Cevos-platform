@@ -395,6 +395,9 @@ export default function App() {
               onAddLine={build.addProjectBomLine}
               onRemoveLine={build.removeProjectBomLine}
               onUpdateQuote={build.updateQuote}
+              onAddSupplier={build.addSupplier}
+              onUpdateSupplier={build.updateSupplier}
+              onAddQuote={build.addQuote}
               onSyncCosts={(categoryTotals) => {
                 Object.entries(categoryTotals).forEach(([catId, total]) => {
                   build.updateConversionCostInputField(`lineItems.${catId}.expected`, total);

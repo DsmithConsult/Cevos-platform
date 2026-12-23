@@ -57,7 +57,7 @@ import {
   normalizeConversionTasks,
   normalizeProjectBom,
   normalizeProjectBomLines,
-  updateProjectBomLine,
+  updateProjectBomLine as updateProjectBomLineRecord,
   addProjectBomLine as addProjectBomLineRecord,
   removeProjectBomLine as removeProjectBomLineRecord,
   QX60_CRITICAL_CONFLICTS,
@@ -450,8 +450,11 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
   const updateProjectBomEntry = (itemId, field, value) => {
     setProjectBom((current) => updateProjectBomItem(current, itemId, { [field]: value }));
   };
-  const updateProjectBomLine = (itemId, field, value) => {
-    setProjectBomLines((current) => updateProjectBomLine(current, itemId, { [field]: value }));
+  const updateProjectBomLine = (itemId, fieldOrPatch, value) => {
+    const patch = fieldOrPatch && typeof fieldOrPatch === "object"
+      ? fieldOrPatch
+      : { [fieldOrPatch]: value };
+    setProjectBomLines((current) => updateProjectBomLineRecord(current, itemId, patch));
   };
   const addProjectBomLine = (overrides = {}) => {
     setProjectBomLines((current) => addProjectBomLineRecord(current, overrides));

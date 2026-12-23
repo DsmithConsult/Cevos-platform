@@ -16,6 +16,9 @@ export default function BomWorkspace({
   onAddLine,
   onRemoveLine,
   onUpdateQuote,
+  onAddSupplier,
+  onUpdateSupplier,
+  onAddQuote,
   onSyncCosts,
   onNavigate,
 }) {
@@ -129,6 +132,17 @@ export default function BomWorkspace({
                   Supplier
                   <input aria-label={`${item.id} supplier`} value={item.supplier} onChange={(event) => onUpdateLine(item.id, "supplier", event.target.value)} />
                 </label>
+                <label>
+                  Supplier / Product URL
+                  <input
+                    aria-label={`${item.id} supplier URL`}
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://..."
+                    value={item.supplierUrl || ""}
+                    onChange={(event) => onUpdateLine(item.id, "supplierUrl", event.target.value)}
+                  />
+                </label>
                 {quotes.length > 0 && (
                   <label>
                     Apply supplier quote ({quotes.filter((q) => q.bomLineId === item.id).length} linked)
@@ -228,6 +242,53 @@ export default function BomWorkspace({
               </div>
 
               <footer className="bom-line-footer">
+                {(item.supplier || item.supplierUrl) && onAddSupplier && onAddQuote && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanName = String(item.supplier || "").trim() || (() => {
+                        try { return new URL(item.supplierUrl).hostname.replace(/^www\./, ""); } catch { return "BOM Supplier"; }
+                      })();
+                      const existingSup = suppliers.find((s) => s.name.toLowerCase() === cleanName.toLowerCase());
+                      const supId = existingSup ? existingSup.id : `sup-${Date.now().toString(36)}`;
+                      if (existingSup) {
+                        if (item.supplierUrl && !existingSup.website && onUpdateSupplier) {
+                          onUpdateSupplier(existingSup.id, "website", item.supplierUrl);
+                        }
+                      } else {
+                        onAddSupplier({
+                          id: supId,
+                          name: cleanName,
+                          website: item.supplierUrl || "",
+                          notes: item.supplierUrl ? `Added from BOM: ${item.supplierUrl}` : "Added from BOM line item",
+                        });
+                      }
+                      const existingQuote = quotes.find((q) => q.bomLineId === item.id);
+                      const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+                      const extAmount = Number.isFinite(Number(item.unitCost)) && Number(item.unitCost) > 0
+                        ? Number((Number(item.unitCost) * qty).toFixed(2))
+                        : null;
+                      if (existingQuote && onUpdateQuote) {
+                        onUpdateQuote(existingQuote.id, "supplierId", supId);
+                        if (item.supplierUrl) onUpdateQuote(existingQuote.id, "sourceUrl", item.supplierUrl);
+                        if (extAmount !== null) onUpdateQuote(existingQuote.id, "amount", extAmount);
+                      } else {
+                        onAddQuote({
+                          supplierId: supId,
+                          bomLineId: item.id,
+                          quoteNumber: `BOM-${quotes.length + 1}`,
+                          amount: extAmount,
+                          currency: item.currency || "USD",
+                          status: extAmount !== null ? "Received" : "Draft",
+                          sourceUrl: item.supplierUrl || "",
+                          notes: `${item.description || item.category} (synced from BOM)`,
+                        });
+                      }
+                    }}
+                  >
+                    {quotes.some((q) => q.bomLineId === item.id) ? "Update Step 8 supplier & quote" : "Push supplier & URL to Step 8"}
+                  </button>
+                )}
                 <span>Extended cost: {item.unitCost == null ? "Not set" : `${item.currency} ${(item.unitCost * item.quantity).toLocaleString("en-US", { maximumFractionDigits: 2 })}`}</span>
                 <button type="button" onClick={() => onRemoveLine(item.id)}>Remove line item</button>
               </footer>
