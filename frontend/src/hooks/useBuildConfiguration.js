@@ -974,6 +974,7 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       batteryRangeEstimate: legacyRangeEstimate,
       rangeEstimate,
       rangeInputs,
+      performanceTargets,
       conversionCostEstimate,
       conversionCostInputs,
       estimatedCost,

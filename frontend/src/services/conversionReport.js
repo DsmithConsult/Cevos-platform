@@ -100,6 +100,7 @@ export const getConversionReportSections = ({
   batteryRangeEstimate,
   rangeEstimate,
   rangeInputs,
+  performanceTargets,
   conversionCostInputs,
   conversionCostEstimate,
   estimatedCost,
@@ -172,6 +173,9 @@ export const getConversionReportSections = ({
         `Motor: ${selectedMotor.name} (${selectedMotor.power} kW, ${selectedMotor.torque} Nm)`,
         `Estimated range: ${Number.isFinite(estimatedRange) ? `${estimatedRange} miles` : "Not available"}`,
         `Range target window (${rangeEstimate?.targetWindow?.minMiles ?? 200}-${rangeEstimate?.targetWindow?.maxMiles ?? 300} mi): ${rangeEstimate?.targetWindow?.status || "Not evaluated"}`,
+        ...(performanceTargets?.targetRangeMiles || performanceTargets?.targetZeroToSixtySec
+          ? [`Build design targets (user-entered): Range ${performanceTargets?.targetRangeMiles || "not set"} mi · 0-60 mph ${performanceTargets?.targetZeroToSixtySec || "not set"} s`]
+          : []),
         `Estimated conversion cost: ${estimatedCost === null || estimatedCost === undefined
           ? conversionCostEstimate?.status === "invalid"
             ? "Not available (cost inputs invalid)"
