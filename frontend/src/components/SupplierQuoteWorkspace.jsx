@@ -8,6 +8,7 @@ import {
   getProcurementSummary,
   getSupplierOnboardingSummary,
   validateSupplierOnboarding,
+  parseSupplierListing,
 } from "../services/procurement.js";
 
 export default function SupplierQuoteWorkspace({
@@ -30,6 +31,11 @@ export default function SupplierQuoteWorkspace({
   const [onboardingFilter, setOnboardingFilter] = useState("All");
   const [quoteFilter, setQuoteFilter] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importUrl, setImportUrl] = useState("");
+  const [importSnippet, setImportSnippet] = useState("");
+  const [importBomLineId, setImportBomLineId] = useState("");
+  const [importNotice, setImportNotice] = useState("");
 
   const summary = getProcurementSummary({ suppliers, quotes, bomLines });
   const onboardingSummary = getSupplierOnboardingSummary(suppliers);
@@ -61,6 +67,9 @@ export default function SupplierQuoteWorkspace({
         </div>
         <div className="procurement-actions">
           <button type="button" onClick={() => onAddSupplier({ name: "New supplier" })}>Add supplier</button>
+          <button type="button" onClick={() => setImportOpen((open) => !open)}>
+            {importOpen ? "Close URL importer" : "Import from URL / Alibaba"}
+          </button>
           <button type="button" onClick={() => onAddQuote({ status: "Draft" })}>Add quote</button>
           {summary.missingQuotes > 0 && (
             <button
@@ -87,6 +96,94 @@ export default function SupplierQuoteWorkspace({
           )}
         </div>
       </header>
+
+      {importOpen && (
+        <section
+          className="procurement-url-importer"
+          aria-label="Import supplier from website or Alibaba listing"
+          style={{ border: "1px solid #334155", borderRadius: "8px", padding: "1rem", marginBottom: "1rem", display: "grid", gap: "0.75rem" }}
+        >
+          <div>
+            <strong>Quick-Import Supplier &amp; Quote from Website / Alibaba</strong>
+            <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem" }}>
+              Paste a supplier or product URL (e.g. Alibaba store or listing link) and optionally paste listing text (title, US $ price, MOQ, lead time) to auto-fill a supplier and draft quote.
+            </p>
+          </div>
+          <label>
+            Supplier or product URL
+            <input
+              type="url"
+              aria-label="Supplier or product URL"
+              placeholder="https://alibaba.com..."
+              value={importUrl}
+              onChange={(event) => setImportUrl(event.target.value)}
+            />
+          </label>
+          <label>
+            Optional listing text snippet (title, price, MOQ, lead time)
+            <textarea
+              rows={3}
+              aria-label="Optional listing text snippet"
+              placeholder="Paste product title, company name, US $1,250.00, Min. Order: 1 Set, Lead time: 15 days..."
+              value={importSnippet}
+              onChange={(event) => setImportSnippet(event.target.value)}
+            />
+          </label>
+          <label>
+            Link extracted quote to BOM line (optional)
+            <select
+              aria-label="Link extracted quote to BOM line"
+              value={importBomLineId}
+              onChange={(event) => setImportBomLineId(event.target.value)}
+            >
+              <option value="">Supplier only (no quote yet)</option>
+              {bomLines.map((line) => (
+                <option key={line.id} value={line.id}>{line.category}: {line.description}</option>
+              ))}
+            </select>
+          </label>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              disabled={!importUrl.trim() && !importSnippet.trim()}
+              onClick={() => {
+                const parsed = parseSupplierListing({ url: importUrl, snippet: importSnippet });
+                const newSupplierId = `supplier-${Date.now().toString(36)}`;
+                onAddSupplier({
+                  id: newSupplierId,
+                  name: parsed.supplierName,
+                  website: parsed.website,
+                  status: "Prospect",
+                  notes: [parsed.itemTitle && `Listing: ${parsed.itemTitle}`, parsed.leadTime && `Lead time: ${parsed.leadTime}`]
+                    .filter(Boolean)
+                    .join(" · "),
+                });
+                if (importBomLineId || parsed.unitPrice !== null) {
+                  const totalAmount = parsed.unitPrice !== null ? Number((parsed.unitPrice * parsed.quantity).toFixed(2)) : null;
+                  onAddQuote({
+                    supplierId: newSupplierId,
+                    bomLineId: importBomLineId || "",
+                    quoteNumber: `WEB-${quotes.length + 1}`,
+                    amount: totalAmount,
+                    currency: "USD",
+                    terms: [parsed.quantity > 1 && `MOQ ${parsed.quantity}`, parsed.leadTime && `Lead ${parsed.leadTime}`]
+                      .filter(Boolean)
+                      .join(" · "),
+                    status: totalAmount !== null ? "Received" : "Draft",
+                    notes: [parsed.itemTitle, parsed.website].filter(Boolean).join(" — "),
+                  });
+                }
+                setImportNotice(`Imported ${parsed.supplierName}${parsed.unitPrice !== null ? ` (${parsed.unitPrice.toLocaleString()})` : ""}`);
+                setImportUrl("");
+                setImportSnippet("");
+              }}
+            >
+              Import supplier &amp; quote
+            </button>
+            {importNotice && <span role="status">{importNotice}</span>}
+          </div>
+        </section>
+      )}
 
       <div className="procurement-summary" aria-label="Procurement summary">
         <article><span>Suppliers</span><strong>{summary.supplierCount}</strong></article>

@@ -211,3 +211,81 @@ export const getProcurementSummary = ({ suppliers = [], quotes = [], bomLines = 
     missingQuotes,
   };
 };
+
+const toTitleCase = (raw) => raw
+  .replace(/[-_]+/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+export const parseSupplierListing = ({ url = "", snippet = "" } = {}) => {
+  const cleanUrl = String(url || "").trim();
+  const text = String(snippet || "").trim();
+  let supplierName = "";
+  let itemTitle = "";
+  let unitPrice = null;
+  let quantity = 1;
+  let leadTime = "";
+
+  if (cleanUrl) {
+    try {
+      const parsed = new URL(cleanUrl.startsWith("http") ? cleanUrl : `https://${cleanUrl}`);
+      const host = parsed.hostname.toLowerCase();
+      if (host.endsWith(".en.alibaba.com") || host.endsWith(".alibaba.com")) {
+        const sub = host.split(".")[0];
+        if (sub && sub !== "www" && sub !== "m" && sub !== "offer") {
+          supplierName = toTitleCase(sub);
+        }
+      } else {
+        const domainBase = host.replace(/^www\./, "").split(".")[0];
+        if (domainBase) supplierName = toTitleCase(domainBase);
+      }
+      const productMatch = parsed.pathname.match(/\/product-detail\/([^_/]+)/i);
+      if (productMatch?.[1]) {
+        itemTitle = toTitleCase(decodeURIComponent(productMatch[1]));
+      }
+    } catch {
+      // Ignore malformed URL during typing
+    }
+  }
+
+  if (text) {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const companyLine = lines.find((l) => /\b(co\.,?\s*ltd|limited|technology|tech|corp|inc|power|motor|battery|energy)\b/i.test(l) && l.length <= 90);
+    if (companyLine) supplierName = companyLine;
+
+    if (!itemTitle && lines[0]) {
+      itemTitle = lines[0].slice(0, 120);
+    }
+
+    const priceMatch = text.match(/(?:US\s*)?\$\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+    if (priceMatch?.[1]) {
+      const parsedPrice = Number(priceMatch[1].replace(/,/g, ""));
+      if (Number.isFinite(parsedPrice) && parsedPrice > 0) unitPrice = parsedPrice;
+    }
+
+    const moqMatch = text.match(/(?:min\.?\s*order|moq)\s*:?\s*([0-9]+)/i);
+    if (moqMatch?.[1]) {
+      const parsedQty = Number(moqMatch[1]);
+      if (Number.isFinite(parsedQty) && parsedQty >= 1) quantity = parsedQty;
+    }
+
+    const leadMatch = text.match(/(?:lead\s*time|delivery)\s*:?\s*([0-9]+(?:\s*[-–]\s*[0-9]+)?\s*(?:days?|weeks?))/i);
+    if (leadMatch?.[1]) {
+      leadTime = leadMatch[1].trim();
+    }
+  }
+
+  const normalizedUrl = cleanUrl
+    ? (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://") ? cleanUrl : `https://${cleanUrl}`)
+    : "";
+
+  return {
+    supplierName: supplierName || "Imported Supplier",
+    website: normalizedUrl,
+    itemTitle,
+    unitPrice,
+    quantity,
+    leadTime,
+  };
+};
