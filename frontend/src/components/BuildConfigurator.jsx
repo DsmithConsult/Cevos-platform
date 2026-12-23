@@ -154,6 +154,8 @@ export default function BuildConfigurator({
             motor={build.selectedMotor}
             inputs={build.conversionCostInputs}
             estimate={build.conversionCostEstimate}
+            bomLines={build.projectBomLines}
+            quotes={build.quotes}
             onChange={build.updateConversionCostInputField}
           />
         </>

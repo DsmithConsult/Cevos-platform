@@ -4,6 +4,7 @@ import {
   COST_CATEGORIES,
   VEHICLE_CLASSES,
 } from "../services/conversionCostCalculator";
+                onSyncCosts(mapBomLinesToCostCategories(items));
 
 const scenarioLabels = [
   ["low", "Low"],
@@ -21,9 +22,21 @@ export default function ConversionCostEstimator({
   motor,
   inputs,
   estimate,
+  bomLines = [],
+  quotes = [],
   onChange,
 }) {
   const [showCostInputs, setShowCostInputs] = useState(false);
+  const [bomApplied, setBomApplied] = useState(false);
+  const bomCategoryTotals = mapBomLinesToCostCategories(bomLines);
+  const mappedCategories = Object.entries(bomCategoryTotals).filter(([, total]) => Number(total) > 0);
+  const bomHardwareTotal = mappedCategories.reduce((sum, [, total]) => sum + Number(total), 0);
+  const projectedHardwareTotal = mappedCategories.reduce((sum, [catId]) => {
+    const val = Number(inputs?.lineItems?.[catId]?.expected);
+    return sum + (Number.isFinite(val) ? val : 0);
+  }, 0);
+  const hardwareVariance = bomHardwareTotal - projectedHardwareTotal;
+  const pricedQuotesCount = quotes.filter((q) => Number.isFinite(Number(q.amount)) && Number(q.amount) > 0).length;
   const costs = estimate ?? calculateConversionCostScenarios(inputs, {
     usableCapacityKWh: battery?.usableCapacityKWh,
   });
@@ -50,6 +63,46 @@ export default function ConversionCostEstimator({
         present, are estimates unless explicitly marked as supplier quotes. The $15,000 objective is a
         comparison target, not a calculator constraint.
       </p>
+
+      {bomHardwareTotal > 0 && (
+        <div className="panel" aria-label="BOM and supplier quotes vs projected cost" style={{ marginBottom: "1rem", borderLeft: "4px solid #38bdf8" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+            <div>
+              <strong>BOM & Supplier Quotes vs. Projected Cost</strong>
+              <p className="field-note" style={{ margin: "0.25rem 0 0" }}>
+                BOM / Quoted hardware across {mappedCategories.length} categories: <strong>{formatCurrency(bomHardwareTotal)}</strong>
+                {" "}vs. current projected baseline: <strong>{formatCurrency(projectedHardwareTotal)}</strong>
+                {" "}({hardwareVariance === 0
+                  ? "exact match"
+                  : `${hardwareVariance > 0 ? "+" : "-"}${formatCurrency(Math.abs(hardwareVariance))} ${hardwareVariance > 0 ? "over" : "under"} projection`})
+                {pricedQuotesCount > 0 ? ` · ${pricedQuotesCount} priced supplier quote(s) active` : ""}.
+              </p>
+            </div>
+            {onChange && (
+              <button
+                type="button"
+                onClick={() => {
+                  mappedCategories.forEach(([catId, total]) => {
+                    const rounded = Number(Number(total).toFixed(2));
+                    onChange(`lineItems.${catId}.expected`, rounded);
+                    const currentLow = inputs?.lineItems?.[catId]?.low;
+                    const currentHigh = inputs?.lineItems?.[catId]?.high;
+                    if (currentLow == null || currentLow === "") {
+                      onChange(`lineItems.${catId}.low`, Number((rounded * 0.9).toFixed(2)));
+                    }
+                    if (currentHigh == null || currentHigh === "") {
+                      onChange(`lineItems.${catId}.high`, Number((rounded * 1.15).toFixed(2)));
+                    }
+                  });
+                  setBomApplied(true);
+                }}
+              >
+                {bomApplied ? "Applied BOM & Quotes to Projection" : "Apply BOM & Quotes to Cost Projection"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <button
         type="button"
