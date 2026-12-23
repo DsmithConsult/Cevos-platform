@@ -10,6 +10,7 @@ import {
   validateSupplierOnboarding,
   parseSupplierListing,
 } from "../services/procurement.js";
+import BatterySupplierIntelligencePanel from "./BatterySupplierIntelligencePanel.jsx";
 
 export default function SupplierQuoteWorkspace({
   suppliers = [],
@@ -490,6 +491,23 @@ export default function SupplierQuoteWorkspace({
         )}
       </section>
 
+      <BatterySupplierIntelligencePanel onImportToProcurement={(entry) => {
+  const supId = `sup-${entry.id}-${Date.now().toString(36)}`;
+  onAddSupplier({ id: supId, name: entry.supplier, website: entry.productUrl || entry.websiteUrl || "", notes: `[${entry.channel}] ${entry.product} · ${entry.datasheetStatus}` });
+  const batLine = (bomLines || []).find((l) => l.category === "Battery");
+  onAddQuote({
+    supplierId: supId,
+    bomLineId: batLine?.id || "",
+    quoteNumber: `INT-${quotes.length + 1}`,
+    amount: entry.estimatedPriceUsd,
+    currency: "USD",
+    status: entry.estimatedPriceUsd != null ? "Received" : "Draft",
+    sourceUrl: entry.productUrl || entry.websiteUrl || "",
+    terms: `${entry.channel} · MOQ: ${entry.moq} · ${entry.priceProvenance}`,
+    notes: `${entry.product} (${entry.calculatedNominalKwh} kWh nominal) — ${entry.reconciliationFlags.join(" | ")}`,
+  });
+  
+}} />
       {onNavigate && (
         <footer className="procurement-actions">
           <button type="button" onClick={() => onNavigate("bom")}>Review BOM</button>

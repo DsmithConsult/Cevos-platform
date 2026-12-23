@@ -12,6 +12,7 @@ import RangeCalculator from "./RangeCalculator";
 import { BATTERY_INSTALLATION_PRESETS } from "../services/weightBalance";
 import ConversionPackageGenerator from "./ConversionPackageGenerator";
 import ExecutiveSummary from "./ExecutiveSummary";
+import BatterySupplierIntelligencePanel from "./BatterySupplierIntelligencePanel";
 export default function BuildConfigurator({
   build,
   stage,
@@ -179,6 +180,23 @@ export default function BuildConfigurator({
           <button onClick={onReset}>New Project</button>
         </div>
         {build.saveError && <p role="alert">{build.saveError}</p>}
+        <BatterySupplierIntelligencePanel onApplyToBuild={(e) => { build.updateBatteryConfigurationField?.("chemistry", e.chemistry); build.updateBatteryConfigurationField?.("nominalVoltageV", e.nominalVoltageV); build.updateBatteryConfigurationField?.("usableCapacityKWh", e.usableKwh ?? Number((e.calculatedNominalKwh * 0.93).toFixed(1))); build.updateBatteryConfigurationField?.("supplierName", e.supplier); if (e.weightLb) build.updateWeightBalanceInput?.("batteryWeightLb", e.weightLb); }} onImportToProcurement={(entry) => {
+  const supId = `sup-${entry.id}-${Date.now().toString(36)}`;
+  build.addSupplier?.({ id: supId, name: entry.supplier, website: entry.productUrl || entry.websiteUrl || "", notes: `[${entry.channel}] ${entry.product} · ${entry.datasheetStatus}` });
+  const batLine = (build.projectBomLines || []).find((l) => l.category === "Battery");
+  build.addQuote?.({
+    supplierId: supId,
+    bomLineId: batLine?.id || "",
+    quoteNumber: `INT-${(build.quotes || []).length + 1}`,
+    amount: entry.estimatedPriceUsd,
+    currency: "USD",
+    status: entry.estimatedPriceUsd != null ? "Received" : "Draft",
+    sourceUrl: entry.productUrl || entry.websiteUrl || "",
+    terms: `${entry.channel} · MOQ: ${entry.moq} · ${entry.priceProvenance}`,
+    notes: `${entry.product} (${entry.calculatedNominalKwh} kWh nominal) — ${entry.reconciliationFlags.join(" | ")}`,
+  });
+  onNavigate?.("procurement");
+}} />
         <ExecutiveSummary
           vehicle={build.selectedVehicle}
           assessment={build.compatibilityAssessment}
