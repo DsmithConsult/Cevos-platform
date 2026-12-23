@@ -167,6 +167,7 @@ export default function BuildConfigurator({
             onChange={build.updateRangeInput}
             estimate={build.rangeEstimate}
             legacyEstimate={build.legacyRangeEstimate}
+            performanceTargets={build.performanceTargets}
           />
           <ConversionCostEstimator
             battery={build.selectedBattery}

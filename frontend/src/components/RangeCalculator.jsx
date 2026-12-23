@@ -22,11 +22,19 @@ const fields = [
   ["optimisticConsumptionDecreasePercent", "Optimistic consumption decrease", "%"],
 ];
 
-export default function RangeCalculator({ battery, inputs, onChange, estimate, legacyEstimate }) {
+export default function RangeCalculator({ battery, inputs, onChange, estimate, legacyEstimate, performanceTargets }) {
   const result = estimate ?? calculateRangeScenarios(battery, inputs);
   return (
     <section aria-labelledby="range-calculator-heading">
       <h3 id="range-calculator-heading">Improved Range Calculator</h3>
+      {Number.isFinite(Number(performanceTargets?.targetRangeMiles)) && Number(performanceTargets.targetRangeMiles) > 0 && Number.isFinite(result?.scenarios?.expected?.rangeMiles) && (
+        <p className="field-note" style={{ fontWeight: 600 }}>
+          Build Desired Range Target: {Number(performanceTargets.targetRangeMiles)} mi · Expected Simulated Range: {Math.round(result.scenarios.expected.rangeMiles)} mi
+          {" "}({Math.round(result.scenarios.expected.rangeMiles) >= Number(performanceTargets.targetRangeMiles)
+            ? `+${Math.round(result.scenarios.expected.rangeMiles) - Number(performanceTargets.targetRangeMiles)} mi above target`
+            : `${Math.round(result.scenarios.expected.rangeMiles) - Number(performanceTargets.targetRangeMiles)} mi vs. target`})
+        </p>
+      )}
       <p>
         Estimated range = usable battery energy (kWh) / energy consumption (kWh/mile).
         Enter measured or estimated consumption and adjust only the assumptions you can support.

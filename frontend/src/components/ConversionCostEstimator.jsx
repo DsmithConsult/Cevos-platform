@@ -87,12 +87,14 @@ export default function ConversionCostEstimator({
                     onChange(`lineItems.${catId}.expected`, rounded);
                     const currentLow = inputs?.lineItems?.[catId]?.low;
                     const currentHigh = inputs?.lineItems?.[catId]?.high;
-                    if (currentLow == null || currentLow === "") {
-                      onChange(`lineItems.${catId}.low`, Number((rounded * 0.9).toFixed(2)));
-                    }
-                    if (currentHigh == null || currentHigh === "") {
-                      onChange(`lineItems.${catId}.high`, Number((rounded * 1.15).toFixed(2)));
-                    }
+                    const nextLow = currentLow == null || currentLow === "" || Number(currentLow) > rounded
+                      ? Number((rounded * 0.9).toFixed(2))
+                      : Number(currentLow);
+                    const nextHigh = currentHigh == null || currentHigh === "" || Number(currentHigh) < rounded
+                      ? Number((rounded * 1.15).toFixed(2))
+                      : Number(currentHigh);
+                    onChange(`lineItems.${catId}.low`, nextLow);
+                    onChange(`lineItems.${catId}.high`, nextHigh);
                   });
                   setBomApplied(true);
                 }}
