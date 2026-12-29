@@ -1,3 +1,9 @@
+import { buildCadAssemblyArchive } from "../services/cadAssemblyArchive.js";
+import {
+  readCadManifest,
+  createCadGeometryRecord,
+} from "../services/cadExchange";
+import { buildCadEngineeringManifest } from "../services/cadExportManifest";
 import React, { useState } from "react";
 import CadPackagingViewport from "./CadPackagingViewport";
 import { getCadPlacementOffsets, getWeightBalanceEstimate, updateCadPlacementOffset } from "../services/weightBalance";
@@ -185,6 +191,43 @@ function dimensionRows(dimensions, provenance = {}) {
 
 export default function CadPreparationWorkspace({ configuration, onReviewEvidence, onEditManualInputs, weightBalanceInputs, initialWeightBalanceInputs, weightBalanceEstimate, onPlacementChange }) {
   const [localInputs, setLocalInputs] = useState(() => initialWeightBalanceInputs ?? {});
+  const [cadGeometry, setCadGeometry] = useState(null);
+const [cadManifest, setCadManifest] = useState(null);
+const [cadImportError, setCadImportError] = useState("");
+const [cadImportMessage, setCadImportMessage] = useState("");
+const handleGeometryImport = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const record = createCadGeometryRecord(file);
+    setCadGeometry(record);
+    setCadImportError("");
+    setCadImportMessage(`${file.name} imported as unverified geometry.`);
+  } catch (error) {
+    setCadImportError(error.message);
+    setCadImportMessage("");
+  }
+
+  event.target.value = "";
+};
+
+const handleManifestImport = async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const manifest = await readCadManifest(file);
+    setCadManifest(manifest);
+    setCadImportError("");
+    setCadImportMessage(`${file.name} engineering manifest imported.`);
+  } catch (error) {
+    setCadImportError(error.message);
+    setCadImportMessage("");
+  }
+
+  event.target.value = "";
+};
   const inputs = weightBalanceInputs ?? localInputs;
   const estimate = weightBalanceEstimate ?? getWeightBalanceEstimate(inputs);
   const offsets = getCadPlacementOffsets(inputs);
@@ -237,16 +280,53 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
     else setLocalInputs((current) => updateCadPlacementOffset(current, part, axis, value));
   };
 
-  const handleExport = (format) => {
+    const handleExport = (format) => {
     const contents = format === "stl"
       ? buildStlLayout(configuration, batteryOffset, motorOffset)
       : buildDxfLayout(configuration, batteryOffset, motorOffset);
+
     downloadTextFile(
       contents,
       `CEVOS-CAD-${format === "stl" ? "planning-layout.stl" : "packaging-footprint.dxf"}`,
       format === "stl" ? "model/stl" : "application/dxf",
     );
   };
+const handleManifestExport = () => {
+  const manifest = buildCadEngineeringManifest(
+    configuration,
+    batteryOffset,
+    motorOffset,
+  );
+
+  downloadTextFile(
+    JSON.stringify(manifest, null, 2),
+    "CEVOS-CAD-engineering-manifest.json",
+    "application/json",
+  );
+};
+
+  const handleAssemblyArchiveExport = async () => {
+  try {
+    const blob = await buildCadAssemblyArchive(configuration, {
+      batteryOffset,
+      motorOffset,
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "CEVOS-CAD-assembly.zip";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("CAD assembly export failed:", error);
+  }
+};
 
   return (
     <section className="cad-preparation-workspace" aria-labelledby="cad-preparation-heading">
@@ -299,11 +379,68 @@ export default function CadPreparationWorkspace({ configuration, onReviewEvidenc
         <div>
           <button type="button" aria-label="Download STL" onClick={() => handleExport("stl")}>Download STL</button>
           <button type="button" aria-label="Download DXF" onClick={() => handleExport("dxf")}>Download DXF</button>
+          <button
+  type="button"
+  aria-label="Download Engineering Manifest"
+  onClick={handleManifestExport}
+>
+  Download Engineering Manifest
+</button>
+<button
+  type="button"
+  aria-label="Download CAD Assembly ZIP"
+  onClick={handleAssemblyArchiveExport}
+>
+  Download CAD Assembly ZIP
+</button>
         </div>
       </section>
+<section className="cad-exchange-panel" aria-label="FreeCAD exchange">
+  <h4>FreeCAD Engineering Exchange</h4>
+  <p>
+    Import geometry and engineering records returned from FreeCAD.
+    Imported files remain unverified until engineering review.
+  </p>
 
+  <label>
+    Import 3D Geometry (STL, STEP, STP)
+    <input
+      type="file"
+      accept=".stl,.step,.stp"
+      onChange={handleGeometryImport}
+    />
+  </label>
+
+  <label>
+    Import Engineering Manifest (JSON)
+    <input
+      type="file"
+      accept=".json,application/json"
+      onChange={handleManifestImport}
+    />
+  </label>
+
+  {cadGeometry && (
+    <p>
+      Geometry: <strong>{cadGeometry.fileName}</strong>
+      {" — "}{cadGeometry.format.toUpperCase()}
+      {" — "}{cadGeometry.verificationStatus}
+    </p>
+  )}
+
+  {cadManifest && (
+    <p>
+      Manifest: <strong>{cadManifest.fileName}</strong>
+      {" — "}{cadManifest.verificationStatus}
+    </p>
+  )}
+
+  {cadImportMessage && <p role="status">{cadImportMessage}</p>}
+  {cadImportError && <p role="alert">{cadImportError}</p>}
+</section>
       <CadPackagingViewport
-        configuration={configuration}
+  configuration={configuration}
+    cadGeometry={cadGeometry}
         weightBalanceInputs={weightBalanceInputs}
         batteryOffset={batteryOffset}
         motorOffset={motorOffset}
