@@ -4,8 +4,12 @@ export default function VehicleCatalog({ filteredVehicles, catalogSource, search
   return (
     <div className="catalog-page">
       <section className="catalog-reference" aria-labelledby="qx60-reference-heading">
-        <h2 id="qx60-reference-heading">2017 Infiniti QX60 Reference Build</h2>
-        <button onClick={onLoadDemo}>Load QX60 Demo Build</button>
+        <h2 id="qx60-reference-heading">Scalable 400V Platform Reference Builds</h2>
+        <div className="demo-preset-actions" style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem", marginTop: "0.5rem" }}>
+          <button type="button" onClick={() => onLoadDemo("qx60")}>Load 2017 Infiniti QX60 (Crossover · 80 kWh)</button>
+          <button type="button" onClick={() => onLoadDemo("camry")}>Load 2018 Toyota Camry (Midsize · 60 kWh)</button>
+          <button type="button" onClick={() => onLoadDemo("f150")}>Load 2018 Ford F-150 (Truck · 120 kWh)</button>
+        </div>
       </section>
       <div className="import-panel">
         <VehicleImporter onImport={setImportedVehicles} />

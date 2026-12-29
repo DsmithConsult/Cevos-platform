@@ -2,9 +2,69 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { ContactShadows, Edges, Grid, OrbitControls } from "@react-three/drei";
 import { DoubleSide, Shape } from "three";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
 const INCH_TO_M = 0.0254;
 const MM_TO_M = 0.001;
+function ImportedCadGeometry({ cadGeometry, wireframe }) {
+  const [geometry, setGeometry] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    let loadedGeometry = null;
+
+    if (!cadGeometry?.file || cadGeometry.format !== "stl") {
+      setGeometry(null);
+      return undefined;
+    }
+
+    const load = async () => {
+      try {
+        const buffer = await cadGeometry.file.arrayBuffer();
+        const loader = new STLLoader();
+        const result = loader.parse(buffer);
+
+        result.computeVertexNormals();
+
+        if (active) {
+          loadedGeometry = result;
+          setGeometry(result);
+          setError("");
+        } else {
+          result.dispose();
+        }
+      } catch {
+        if (active) {
+          setGeometry(null);
+          setError("Unable to load imported STL geometry.");
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      active = false;
+      loadedGeometry?.dispose();
+    };
+  }, [cadGeometry]);
+
+  if (!geometry) return null;
+
+  return (
+    <mesh geometry={geometry} scale={[0.001, 0.001, 0.001]}>
+      <meshStandardMaterial
+        color="#38bdf8"
+        transparent
+        opacity={0.65}
+        wireframe={wireframe}
+        roughness={0.4}
+        metalness={0.2}
+      />
+    </mesh>
+  );
+}
 
 const toNumber = (value) => {
   if (value === null || value === undefined || value === "") return null;
@@ -208,7 +268,7 @@ function ViewControls({ exterior, cameraPreset }) {
   return <OrbitControls ref={controls} makeDefault minDistance={0.5} maxDistance={distance * 3} />;
 }
 
-function Scene({ configuration, weightBalanceInputs, batteryOffset, motorOffset, explode, wireframe, onInspect, cameraPreset }) {
+function Scene({ configuration, cadGeometry, weightBalanceInputs, batteryOffset, motorOffset, explode, wireframe, onInspect, cameraPreset }) {
   const exterior = configuration?.vehicleGeometry?.exteriorDimensions ?? {};
   const archetype = getSilhouetteArchetype(configuration?.vehicle, exterior);
   const packaging = configuration?.packagingInputs ?? {};
@@ -306,6 +366,10 @@ function Scene({ configuration, weightBalanceInputs, batteryOffset, motorOffset,
         infiniteGrid
       />
       <VehicleShell exterior={exterior} archetype={archetype} wireframe={wireframe} onInspect={onInspect} />
+      <ImportedCadGeometry
+  cadGeometry={cadGeometry}
+  wireframe={wireframe}
+/>
       <mesh
         position={[-0.15, envelopeSize[1] * 0.5 + 0.08, 0]}
         onClick={(event) => {
@@ -401,7 +465,7 @@ function WebGlFallback({ configuration }) {
   );
 }
 
-export default function CadPackagingViewport({ configuration = {}, weightBalanceInputs, batteryOffset = { x: 0, y: 0, z: 0 }, motorOffset = { x: 0, y: 0, z: 0 }, onPlacementChange }) {
+export default function CadPackagingViewport({ configuration = {}, cadGeometry = null, weightBalanceInputs, batteryOffset = { x: 0, y: 0, z: 0 }, motorOffset = { x: 0, y: 0, z: 0 }, onPlacementChange }) {
   const [explode, setExplode] = useState(1);
   const [wireframe, setWireframe] = useState(false);
   const [cameraPreset, setCameraPreset] = useState("iso");
@@ -483,7 +547,7 @@ export default function CadPackagingViewport({ configuration = {}, weightBalance
               gl.domElement.setAttribute("role", "img");
             }}
           >
-            <Scene configuration={configuration} weightBalanceInputs={weightBalanceInputs} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} cameraPreset={cameraPreset} />
+            <Scene configuration={configuration} cadGeometry={cadGeometry} weightBalanceInputs={weightBalanceInputs} batteryOffset={batteryOffset} motorOffset={motorOffset} explode={explode} wireframe={wireframe} onInspect={setInspected} cameraPreset={cameraPreset} />
           </Canvas>
         ) : (
           <WebGlFallback configuration={configuration} />

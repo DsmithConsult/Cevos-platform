@@ -53,7 +53,7 @@ test("expiry preserves the draft for the same user and requires confirmation to 
   fireEvent.click(screen.getByText("Saved projects and shared project data"));
   await login("owner");
   await screen.findByRole("button", { name: "Sign out of project storage" });
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   expect(screen.getByRole("heading", { name: "Current Build" })).toBeTruthy();
 
   await screen.findByText(/Your session expired/, {}, { timeout: 5000 });

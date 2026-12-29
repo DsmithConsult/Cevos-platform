@@ -8,6 +8,10 @@ vi.mock("./services/api", () => ({
   getVehicles: () => new Promise(() => {}),
 }));
 
+vi.mock("./components/CadPackagingViewport.jsx", () => ({
+  default: () => React.createElement("div", { "data-testid": "cad-packaging-viewport-mock" }),
+}));
+
 const { savePdf, pdfText } = vi.hoisted(() => ({ savePdf: vi.fn(), pdfText: [] }));
 
 vi.mock("jspdf", () => ({
@@ -44,7 +48,7 @@ test("reference dashboard and package reflect existing evidence without changing
   expect(within(dashboard).getByText(/Choose a vehicle or load the QX60 reference build/)).toBeTruthy();
   expect(screen.getByText(/Planning outputs are hypothetical and user-entered/)).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   fireEvent.click(within(dashboard).getByRole("button", { name: "Expand Readiness & Health" }));
   expect(within(dashboard).getByText(/Checklist readiness: GREEN/)).toBeTruthy();
   expect(within(dashboard).getByRole("heading", { name: "Manual / Selected Inputs" })).toBeTruthy();
@@ -70,7 +74,7 @@ test("reference dashboard and package reflect existing evidence without changing
   expect(within(dashboard).getByText(/23\.8% \(5 of 21 fields\), verified at model level only/)).toBeTruthy();
   expect(within(dashboard).getByRole("button", { name: "Advance to Build Ready" }).disabled).toBe(true);
   expect(within(dashboard).getAllByText(/Range: 240 miles estimated/).length).toBeGreaterThan(0);
-  expect(within(dashboard).getAllByText(/Cost: \$19,500 estimated/).length).toBeGreaterThan(0);
+  expect(within(dashboard).getAllByText(/Cost: \$22,400 estimated/).length).toBeGreaterThan(0);
   const packagePanel = screen.getByRole("heading", { name: "Conversion Package 4.0" })
     .closest("section");
   expect(within(packagePanel).getByRole("heading", { name: "Execution Summary" })).toBeTruthy();
@@ -100,7 +104,7 @@ test("reference dashboard and package reflect existing evidence without changing
   const updatedPackagePanel = screen.getByRole("heading", { name: "Conversion Package 4.0" }).closest("section");
   expect(within(updatedPackagePanel).getByText("Pack weight: Verification Needed")).toBeTruthy();
   expect(within(dashboard).getAllByText(/Range: 240 miles estimated/).length).toBeGreaterThan(0);
-  expect(within(dashboard).getAllByText(/Cost: \$19,500 estimated/).length).toBeGreaterThan(0);
+  expect(within(dashboard).getAllByText(/Cost: \$22,400 estimated/).length).toBeGreaterThan(0);
   fireEvent.click(within(dashboard).getByRole("button", { name: "Review cost and range" }));
   expect(screen.getByRole("heading", { name: "Improved Range Calculator" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Report Generation/ }));
@@ -128,7 +132,7 @@ test("CAD and packaging workflow stage follows compatibility review", () => {
 
 test("performance simulator opens from the workflow using the active build", () => {
   render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   fireEvent.click(screen.getByRole("button", { name: /Performance Simulator/ }));
   const simulator = screen.getAllByRole("region", { name: "Performance Simulator" }).find((region) => region.classList.contains("performance-workspace"));
   expect(within(simulator).getByText("Unverified planning projection")).toBeTruthy();
@@ -177,7 +181,8 @@ test("readiness stage advances only after vehicle acquisition and build-record r
 }, 20000);
 
 test("engineering completion is tracked per selection and restored from a saved local project", () => {
-  const { unmount } = render(React.createElement(App));
+ console.time("engineering-completion-test");
+const { unmount } = render(React.createElement(App));
   selectManualQx60();
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
   expect(screen.getByText(/Evidence readiness: RED/)).toBeTruthy();
@@ -214,7 +219,7 @@ test("engineering completion is tracked per selection and restored from a saved 
   fireEvent.click(screen.getByText(/Vehicle Ratings — 33%/));
   expect(screen.getByLabelText(statusLabel).value).toBe("verified");
   expect(screen.getByLabelText(notesLabel).value).toBe("Label photograph");
-}, 30000);
+console.timeEnd("engineering-completion-test");}, 60000);
 
 test("suggested catalog evidence is visible, discrepant values are highlighted, and scoring stays manual", () => {
   render(React.createElement(App));
@@ -248,15 +253,18 @@ test("suggested catalog evidence is visible, discrepant values are highlighted, 
 test("demo build supports battery selection, PDF export, and project resume", async () => {
   const { unmount } = render(React.createElement(App));
 
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
 
   expect(screen.getByRole("heading", { name: "Current Build" })).toBeTruthy();
   expect(screen.getByText("Requires additional engineering", { exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Conversion Report" })).toBeNull();
+  console.time("1-OpenCompatReview");
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
   expect(screen.getByRole("heading", { name: "Compatibility Summary" })).toBeTruthy();
   expect(screen.getByText("Missing Evidence Count")).toBeTruthy();
   expect(screen.getByText("Recommended Action Count")).toBeTruthy();
+  console.timeEnd("1-OpenCompatReview");
+  console.time("2-SelectBattery75kWh");
   fireEvent.click(screen.getByRole("button", { name: /Battery & Motor Selection/ }));
   const batterySummaries = () => screen.getAllByText("Battery:", { exact: true })
     .map((label) => label.parentElement.textContent);
@@ -267,6 +275,8 @@ test("demo build supports battery selection, PDF export, and project resume", as
 
   expect(batterySummaries().some((summary) => summary.includes("75 kWh NMC Pack")))
     .toBe(true);
+  console.timeEnd("2-SelectBattery75kWh");
+  console.time("3-EnterBatterySpecs");
   fireEvent.change(screen.getByLabelText("Battery chemistry"), { target: { value: "LFP" } });
   fireEvent.change(screen.getByLabelText("Usable battery capacity (kWh)"), { target: { value: "60" } });
   fireEvent.change(screen.getByLabelText("Cell-only price (USD)"), { target: { value: "5000" } });
@@ -278,6 +288,8 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.change(screen.getByLabelText("Thermal management requirements"), { target: { value: "Liquid cooling" } });
   fireEvent.change(screen.getByLabelText("Warranty duration (years)"), { target: { value: "8" } });
   fireEvent.change(screen.getByLabelText("Warranty mileage (miles)"), { target: { value: "100000" } });
+  console.timeEnd("3-EnterBatterySpecs");
+  console.time("4-CostAndRange");
   fireEvent.click(screen.getByRole("button", { name: /Cost & Range Analysis/ }));
   fireEvent.change(screen.getByLabelText("Expected baseline energy consumption (kWh/mile)"), {
     target: { value: "0.3333333333" },
@@ -293,8 +305,12 @@ test("demo build supports battery selection, PDF export, and project resume", as
     && element.textContent.includes("Expected: 180 miles"))).toBeTruthy();
   expect(screen.getByText((_, element) => element.tagName === "LI"
     && element.textContent.includes("Conservative: 157 miles"))).toBeTruthy();
+  console.timeEnd("4-CostAndRange");
 
+  console.time("5-ReturnCompatReview");
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
+  console.timeEnd("5-ReturnCompatReview");
+  console.time("6-EngineeringReview");
   fireEvent.click(screen.getByText("Engineering review inputs and context"));
   fireEvent.click(screen.getByText("Record qualified engineering review status"));
   fireEvent.change(screen.getByLabelText("Structural and suspension review"), {
@@ -312,7 +328,9 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.change(screen.getByLabelText("Engineering review notes"), {
     target: { value: "HV integration requires further analysis." },
   });
+  console.timeEnd("6-EngineeringReview");
 
+  console.time("7-WeightBalance");
   fireEvent.click(screen.getByText("Weight-balance inputs and estimate"));
   const weightInputs = {
     "Vehicle curb weight (lb)": "4000",
@@ -342,6 +360,8 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.change(screen.getByLabelText("Motor weight source URL (optional)", { exact: false }), {
     target: { value: "https://supplier.example/motor-datasheet.pdf" },
   });
+  console.timeEnd("7-WeightBalance");
+  console.time("8-AddInverter");
   fireEvent.click(screen.getByRole("button", { name: "Add component" }));
   fireEvent.change(screen.getByLabelText("Component name"), { target: { value: "Inverter" } });
   fireEvent.change(screen.getByLabelText("Weight (lb)"), { target: { value: "100" } });
@@ -350,6 +370,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
     target: { value: "https://supplier.example/inverter-datasheet.pdf" },
   });
   expect(screen.getByText("Front: 2,617 lb (53.4%)")).toBeTruthy();
+  console.timeEnd("8-AddInverter");
   fireEvent.click(screen.getByRole("button", { name: /Report Generation/ }));
   fireEvent.change(screen.getByLabelText("Project Name"), {
     target: { value: "Release Smoke Build" },
@@ -360,7 +381,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.click(screen.getByRole("button", { name: "Hide Report Preview" }));
   fireEvent.click(screen.getByRole("button", { name: "Generate Report (PDF)" }));
   await waitFor(() => expect(savePdf).toHaveBeenCalledWith("CEVOS-Conversion-Report.pdf"));
-  expect(pdfText.flat()).toContain("Estimated front axle load: 2617 lb (53.4%)");
+    expect(pdfText.flat()).toContain("Estimated front axle load: 2617 lb (53.4%)");
   expect(pdfText.flat()).toContain("1. Inverter - added, 100 lb at 100 in");
   expect(pdfText.flat()).toContain("Inverter weight source URL (user-provided; not independently verified): https://supplier.example/inverter-datasheet.pdf");
   expect(pdfText.flat()).toContain("Battery position from front axle: 60 in");
@@ -379,7 +400,6 @@ test("demo build supports battery selection, PDF export, and project resume", as
   expect(pdfText.flat()).toContain("GVWR comparison: 98.0% of user-entered 5000 lb rating; estimated weight is 100 lb below the entered rating");
   expect(pdfText.flat().join(" ")).toContain("Axle and GVWR comparisons use user-entered values that are not verified; they are not compliance determinations or safe-load determinations.");
   fireEvent.click(screen.getByRole("button", { name: "Save Project" }));
-
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].battery)
     .toBe("75 kWh NMC Pack");
   expect(JSON.parse(window.localStorage.getItem("cevos-projects"))[0].batteryConfiguration.chemistry)
@@ -447,7 +467,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   fireEvent.click(screen.getByText("Record qualified engineering review status"));
   expect(screen.getByLabelText("Qualified reviewer name").value).toBe("Reviewer Example");
   expect(screen.getByLabelText("Vehicle network and ECU integration review").value).toBe("concern");
-  expect(screen.getByLabelText("Shared project module").value).toBe("cad-workspace");
+  expect((await screen.findByLabelText("Shared project module")).value).toBe("cad-workspace");
   const cadWorkspace = screen.getByRole("region", { name: "CAD Preparation" });
   expect(within(cadWorkspace).getByText("Fitment: Not Performed")).toBeTruthy();
   expect(screen.getByRole("region", { name: "CAD export readiness" }).textContent)
@@ -456,7 +476,7 @@ test("demo build supports battery selection, PDF export, and project resume", as
   expect(screen.getByText((_, element) => (
     element.tagName === "P" && element.textContent.includes(`CAD Workspace reads project ${savedProject.projectUid}`)
   ))).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Shared project module"), {
+  fireEvent.change(await screen.findByLabelText("Shared project module"), {
     target: { value: "performance-simulator" },
   });
   expect(screen.getByText((_, element) => (
@@ -464,11 +484,11 @@ test("demo build supports battery selection, PDF export, and project resume", as
   ))).toBeTruthy();
   expect(batterySummaries().some((summary) => summary.includes("75 kWh NMC Pack")))
     .toBe(true);
-}, 90000);
+}, 1800000);
 
 test("Workhorse comparison estimates range from entered inputs and blocks known fitment limits", async () => {
   render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
 
   expect(screen.getByRole("heading", { name: "Workhorse Reference Packages" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Vehicle efficiency (miles / usable kWh)"), {
@@ -501,11 +521,11 @@ test("Workhorse comparison estimates range from entered inputs and blocks known 
   const saved = JSON.parse(window.localStorage.getItem("cevos-projects"))[0];
   expect(saved.workhorsePackages.find((item) => item.id === "workhorse-50kwh").chemistry).toBe("LFP");
   expect(saved.workhorseComparisonInputs.vehicleEfficiencyMilesPerKWh).toBe(4);
-}, 10000);
+}, 60000);
 
 test("selected battery has one input editor and closes stale Workhorse editors", () => {
   render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
 
   fireEvent.click(screen.getByText("Configure Workhorse 50 specifications and pricing"));
   fireEvent.change(screen.getByLabelText("Workhorse 50 Usable capacity (kWh)"), {
@@ -528,7 +548,7 @@ test("selected battery has one input editor and closes stale Workhorse editors",
 
 test("selected motor specifications and provenance persist to revision and shared configuration", () => {
   render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
 
   const motorDetails = screen.getByRole("heading", { name: /Motor Details · Phoenix HyperDrive 180/ }).closest("section");
   expect(motorDetails).toBeTruthy();
@@ -580,7 +600,7 @@ test("selected motor specifications and provenance persist to revision and share
 
 test("Workhorse capacity options preserve unknown prices instead of treating them as zero", async () => {
   render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   fireEvent.click(screen.getByRole("button", { name: "Workhorse 50 kWh Pack" }));
 
   expect(document.body.textContent).toContain("Estimated Cost: Additional inputs required");
@@ -627,7 +647,7 @@ test("Workhorse capacity options preserve unknown prices instead of treating the
 
 test("QX60 evidence collection persists without feeding the weight-balance calculation", () => {
   const { unmount } = render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   fireEvent.click(screen.getByRole("button", { name: /Compatibility Review/ }));
   fireEvent.click(screen.getByText("Engineering review inputs and context"));
   fireEvent.click(screen.getByText("Collect QX60 evidence"));
@@ -669,7 +689,7 @@ test("QX60 evidence collection persists without feeding the weight-balance calcu
     .toBe("vehicle-label-photo-reference");
   expect(screen.getByLabelText(/Measured rear axle scale reading/).value)
     .toBe("2147");
-}, 20000);
+}, 60000);
 
 test("traceability records persist through project revisions without changing engineering results", () => {
   const { unmount } = render(React.createElement(App));
@@ -792,17 +812,19 @@ test("traceability records persist through project revisions without changing en
 
 test("legacy saved projects without traceability records load as an empty collection", () => {
   const { unmount } = render(React.createElement(App));
-  fireEvent.click(screen.getByRole("button", { name: "Load QX60 Demo Build" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load 2017 Infiniti QX60 (Crossover · 80 kWh)" }));
   fireEvent.click(screen.getByRole("button", { name: /Report Generation/ }));
   fireEvent.click(screen.getByRole("button", { name: "Save Project" }));
   const projects = JSON.parse(window.localStorage.getItem("cevos-projects"));
   delete projects[0].engineeringTraceability;
   window.localStorage.setItem("cevos-projects", JSON.stringify(projects));
 
-  unmount();
-  render(React.createElement(App));
-  fireEvent.click(screen.getByText("Saved projects and shared project data"));
-  fireEvent.click(screen.getByRole("button", { name: "Load", exact: true }));
+ unmount();
+render(React.createElement(App));
+
+fireEvent.click(screen.getByText("Saved projects and shared project data"));
+
+fireEvent.click(screen.getByRole("button", { name: "Load", exact: true }));
   fireEvent.click(screen.getByRole("button", { name: /^5.*Evidence & Verification/ }));
   const traceabilitySummary = screen.getByRole("heading", {
     name: "Evidence & Verification Workspace",

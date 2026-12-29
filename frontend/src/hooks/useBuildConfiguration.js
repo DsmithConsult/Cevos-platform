@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { EXTRA_DEMO_PRESETS } from "../data/demoPresets";
+import { useMemo, useState } from "react";
 import batteries from "../data/batteries";
 import motors from "../data/motors";
 import {
@@ -107,50 +108,59 @@ const createDemoCompletionRecords = (vehicle, battery, motor) => {
 
 const createDemoTraceabilityRecords = (vehicle, battery, motor) => {
   const vehicleId = vehicle?.canonicalId || vehicle?.id || null;
-  return getRequirementTemplate().requirements.map((requirement) => createEvidenceRecord({
-    evidenceId: `demo-${requirement.requirementId}`,
-    requirementId: requirement.requirementId,
-    subject: {
-      system: requirement.system,
-      vehicleId,
-      ...(requirement.system === "Battery" ? { componentId: String(battery.id) } : {}),
-      ...(requirement.system === "Motor" ? { componentId: String(motor.id) } : {}),
-    },
-    source: {
-      classification: "OEM Specification",
-      title: "C-EVOS hypothetical QX60 sample baseline",
-      issuer: "C-EVOS demo data",
-      locator: `demo://qx60/${requirement.requirementId}`,
-      observedAt: "2026-12-14",
-    },
-    confidenceLevel: 4,
-    verificationStatus: DEMO_PHYSICAL_REQUIREMENT_IDS.has(requirement.requirementId)
-      ? "Under Review"
-      : "Verified",
-    notes: DEMO_PHYSICAL_REQUIREMENT_IDS.has(requirement.requirementId)
-      ? "Physical donor measurement remains open in this hypothetical example."
-      : "Sample baseline record for demonstration only; not a vehicle-specific verification.",
-  }));
+  const isQx60 = isQx60Vehicle(vehicle);
+
+  if (!isQx60) return [];
+
+  return getRequirementTemplate().requirements.map((requirement) =>
+    createEvidenceRecord({
+      evidenceId: `demo-${vehicleId}-${requirement.requirementId}`,
+      requirementId: requirement.requirementId,
+      subject: {
+        system: requirement.system,
+        vehicleId,
+        ...(requirement.system === "Battery" ? { componentId: String(battery.id) } : {}),
+        ...(requirement.system === "Motor" ? { componentId: String(motor.id) } : {}),
+      },
+      source: {
+        classification: null,
+        title: "C-EVOS hypothetical QX60 sample baseline",
+        issuer: "C-EVOS demo data",
+        locator: `demo://${vehicleId}/${requirement.requirementId}`,
+      },
+      confidenceLevel: 0,
+      verificationStatus: "Unverified",
+      notes: "Hypothetical sample record for demonstration only. No physical donor measurement or engineering verification is implied.",
+    }),
+  );
 };
 
 const createDemoCostInputs = (battery, motor) => {
   const defaults = createDefaultConversionCostInputs(battery, motor);
   const values = {
-    batteryPack: [9500, 9500, 9500],
-    motor: [3800, 3800, 3800],
-    batteryManagementSystem: [200, 500, 600],
-    inverter: [200, 800, 800],
-    drivetrain: [0, 300, 400],
-    mountingEnclosure: [200, 500, 700],
-    thermalManagement: [100, 500, 600],
-    highVoltageWiring: [0, 400, 400],
-    lowVoltageElectronics: [0, 200, 200],
-    fabrication: [0, 300, 400],
-    testingValidation: [0, 200, 300],
-    shipping: [0, 0, 200],
-    warrantyReserve: [0, 0, 100],
-    otherConsumables: [0, 0, 200],
-  };
+  batteryPack: [
+    Number(battery.cost ?? 0),
+    Number(battery.cost ?? 0),
+    Number(battery.cost ?? 0),
+  ],
+  motor: [
+    Number(motor.cost ?? 0),
+    Number(motor.cost ?? 0),
+    Number(motor.cost ?? 0),
+  ],
+  batteryManagementSystem: [200, 500, 600],
+  inverter: [200, 800, 800],
+  drivetrain: [0, 300, 400],
+  mountingEnclosure: [200, 500, 700],
+  thermalManagement: [100, 500, 600],
+  highVoltageWiring: [0, 400, 400],
+  lowVoltageElectronics: [0, 200, 200],
+  fabrication: [0, 300, 400],
+  testingValidation: [0, 200, 300],
+  shipping: [0, 0, 200],
+  warrantyReserve: [0, 0, 100],
+  otherConsumables: [0, 0, 200],
+};
   const lineItems = Object.fromEntries(Object.entries(defaults.lineItems).map(([id, line]) => [
     id,
     values[id]
@@ -226,35 +236,63 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     serviceAccessStatus: "unknown",
     serviceAccessNotes: null,
   });
-  const workhorseComparisons = compareWorkhorsePackages({
-    packages: workhorsePackages,
-    ...workhorseComparisonInputs,
-  });
-  const weightBalanceEstimate = getWeightBalanceEstimate(weightBalanceInputs);
+  const workhorseComparisons = useMemo(
+    () => compareWorkhorsePackages({
+      packages: workhorsePackages,
+      ...workhorseComparisonInputs,
+    }),
+    [workhorsePackages, workhorseComparisonInputs],
+  );
+  const weightBalanceEstimate = useMemo(
+    () => getWeightBalanceEstimate(weightBalanceInputs),
+    [weightBalanceInputs],
+  );
 
   const legacyRangeEstimate = selectedVehicle && selectedBattery
     ? getBatteryRangeEstimate(selectedBattery) : { miles: 0, basis: "not configured", assumptions: [] };
-  const rangeEstimate = selectedVehicle && selectedBattery
-    ? calculateRangeScenarios(selectedBattery, rangeInputs)
-    : { status: "incomplete", errors: ["Select a vehicle and battery."], scenarios: { conservative: null, expected: null, optimistic: null }, assumptions: [] };
+  const rangeEstimate = useMemo(
+    () => (selectedVehicle && selectedBattery
+      ? calculateRangeScenarios(selectedBattery, rangeInputs)
+      : {
+        status: "incomplete",
+        errors: ["Select a vehicle and battery."],
+        scenarios: { conservative: null, expected: null, optimistic: null },
+        assumptions: [],
+      }),
+    [selectedVehicle, selectedBattery, rangeInputs],
+  );
   const estimatedRange = rangeEstimate.scenarios.expected?.rangeMiles ?? null;
-  const conversionCostEstimate = calculateConversionCostScenarios(conversionCostInputs, {
-    usableCapacityKWh: selectedBattery?.usableCapacityKWh,
-  });
+  const conversionCostEstimate = useMemo(
+    () => calculateConversionCostScenarios(conversionCostInputs, {
+      usableCapacityKWh: selectedBattery?.usableCapacityKWh,
+    }),
+    [conversionCostInputs, selectedBattery?.usableCapacityKWh],
+  );
   const estimatedCost = conversionCostEstimate.status !== "invalid"
       && conversionCostEstimate.scenarios.expected.complete
     ? conversionCostEstimate.scenarios.expected.total
     : null;
-  const compatibilityAssessment = getCompatibilityAssessment(
-    selectedVehicle,
-    selectedBattery,
-    selectedMotor,
-    {
+  const compatibilityAssessment = useMemo(
+    () => getCompatibilityAssessment(
+      selectedVehicle,
+      selectedBattery,
+      selectedMotor,
+      {
+        weightBalanceInputs,
+        weightBalanceEstimate,
+        packagingInputs: workhorseComparisonInputs,
+        engineeringInputs: compatibilityEngineeringInputs,
+      },
+    ),
+    [
+      selectedVehicle,
+      selectedBattery,
+      selectedMotor,
       weightBalanceInputs,
       weightBalanceEstimate,
-      packagingInputs: workhorseComparisonInputs,
-      engineeringInputs: compatibilityEngineeringInputs,
-    },
+      workhorseComparisonInputs,
+      compatibilityEngineeringInputs,
+    ],
   );
   const compatibility = compatibilityAssessment.label;
   const currentBuild = {
@@ -806,24 +844,25 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     });
     return { vehicle, battery, motor };
   };
-  const loadDemoBuild = () => {
-    const vehicle = catalogVehicles.find((item) => item.id === "qx60" || item.id === 1);
-    const batteryBase = batteries.find((item) => item.id === "workhorse-80kwh")
+  const loadDemoBuild = (presetKey = "qx60") => {
+    const p = EXTRA_DEMO_PRESETS[presetKey];
+    const vehicle = p ? (catalogVehicles.find((item) => p.vehicleIds.includes(item.id)) || catalogVehicles[0]) : catalogVehicles.find((item) => item.id === "qx60" || item.id === 1);
+    const batteryBase = (p && p.batteryBaseIds.map((id) => batteries.find((b) => b.id === id)).find(Boolean)) || batteries.find((item) => item.id === "workhorse-80kwh")
       || batteries.find((item) => item.id === "workhorse-60kwh");
     const battery = {
       ...structuredClone(batteryBase),
-      name: "80 kWh LFP Split Pack",
+     name: p ? p.batteryOverride.name : "80 kWh LFP Split Pack",
       chemistry: "LFP",
-      capacity: 80,
+      ...(p ? p.batteryOverride : { capacity: 80,
       usableCapacityKWh: 76.8,
       weightLb: 1040,
-      cost: 12400,
-      costs: { ...structuredClone(batteryBase.costs), completePackPrice: 12400 },
+      cost: 12400 }),
+      costs: { ...structuredClone(batteryBase.costs), completePackPrice: p ? p.batteryOverride.cost : 12400 },
       entryStatus: "user-provided",
     };
     const motor = {
-      ...structuredClone(motors.find((item) => item.id === "hyperdrive180")),
-      cost: 3800,
+      ...structuredClone(motors.find((item) => item.id === (p ? p.motorId : "hyperdrive180"))),
+      cost: p ? p.motorCost : 3800,
       entryStatus: "user-provided",
     };
     selectVehicle(vehicle);
@@ -831,10 +870,10 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setSelectedMotor(motor);
     setIsDemoBuild(true);
     setProjectBom(createProjectBom({ vehicle, battery, motor }).map((item) => (
-      item.id === "inverter" ? { ...item, item: "180 kW compatible inverter (planning estimate)", classification: "Estimated" } : item
+      item.id === "inverter" ? { ...item, item: p ? p.inverterLabel : "180 kW compatible inverter (planning estimate)", classification: "Estimated" } : item
     )));
     setProjectBomLines(createDefaultProjectBomLines({ vehicle, battery, motor }).map((item) => (
-      item.lineStatus === "Pending" ? { ...item, lineStatus: "Estimated", description: item.category === "Inverter" ? "180 kW compatible inverter (planning estimate)" : item.description } : item
+      item.lineStatus === "Pending" ? { ...item, lineStatus: "Estimated", description: item.category === "Inverter" ? (p ? p.inverterLabel : "180 kW compatible inverter (planning estimate)") : item.description } : item
     )));
     setSuppliers([]);
     setQuotes([]);
@@ -842,39 +881,45 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setProjectRevision({ projectUid: null, revision: null, revisionId: null });
     setRangeInputs({
       ...DEFAULT_RANGE_INPUTS,
-      energyConsumptionKWhPerMile: 0.32,
-      targetMinRangeMiles: 200,
-      targetMaxRangeMiles: 300,
+     energyConsumptionKWhPerMile: p ? p.energyConsumptionKWhPerMile : 0.32,
+targetMinRangeMiles: p ? p.targetMinRangeMiles : 200,
+targetMaxRangeMiles: p ? p.targetMaxRangeMiles : 300,
       efficiencySource: "estimated",
-      efficiencySourceNotes: "Hypothetical planning assumption for 2017 Infiniti QX60 (FWD direct-drive, SiC inverter, LRR tires, aero & heat pump optimization).",
-    });
+      efficiencySourceNotes: p
+  ? `${p.notes} Energy consumption is a hypothetical planning estimate, not a measured result.`
+  : "Hypothetical planning assumption for 2017 Infiniti QX60 (FWD direct-drive, SiC inverter, LRR tires, aero & heat pump optimization).",});
     setWeightBalanceInputs((current) => ({
       ...current,
-      batteryInstallationPreset: "3-zone-front-tunnel-rear",
+      batteryInstallationPreset: p ? p.layoutPreset : "3-zone-front-tunnel-rear",
     }));
     setWorkhorseComparisonInputs({
-      vehicleEfficiencyMilesPerKWh: Number((1 / 0.32).toFixed(2)),
+      vehicleEfficiencyMilesPerKWh: Number((1 / (p ? p.energyConsumptionKWhPerMile : 0.32)).toFixed(2)),
       availablePackEnvelope: { lengthMm: 1950, widthMm: 1450, heightMm: 180 },
       clearanceMm: { lengthMm: 100, widthMm: 75, heightMm: 25 },
-      batteryWeightBudgetLb: 1100,
+      batteryWeightBudgetLb: p ? p.batteryOverride.weightLb : 1100,
       enclosureLayout: "split-multi-zone",
       installationZones: [
         { zoneName: "Front Bay Cradle", lengthMm: 850, widthMm: 700, heightMm: 240 },
         { zoneName: "Center Tunnel Spine", lengthMm: 1750, widthMm: 450, heightMm: 200 },
         { zoneName: "Rear Fuel/Cargo Well", lengthMm: 1150, widthMm: 900, heightMm: 220 },
       ],
-      mountingStatus: "compatible",
-      mountingNotes: "Custom 3-zone split enclosure assumption (front bay cradle, center tunnel, rear cargo well) for 2017 Infiniti QX60 demo build.",
-      serviceAccessStatus: "compatible",
-      serviceAccessNotes: "Sample service disconnect and thermal manifold clearance assumption.",
-    });
+      mountingStatus: p ? "not-reviewed" : "compatible",
+mountingNotes: p
+  ? `${p.notes} Installation geometry is conceptual and requires vehicle-specific measurement.`
+  : "Custom 3-zone split enclosure assumption (front bay cradle, center tunnel, rear cargo well) for 2017 Infiniti QX60 demo build.",
+serviceAccessStatus: p ? "not-reviewed" : "compatible",
+serviceAccessNotes: p
+  ? "Service access is an unverified planning assumption; physical clearance inspection required."
+  : "Sample service disconnect and thermal manifold clearance assumption.",});
     setCompatibilityEngineeringInputs({
       ...DEFAULT_COMPATIBILITY_ENGINEERING_INPUTS,
-      structuralReview: "engineer-reviewed",
-      highVoltageReview: "engineer-reviewed",
-      networkReview: "engineer-reviewed",
+      structuralReview: p ? "not-reviewed" : "engineer-reviewed",
+highVoltageReview: p ? "not-reviewed" : "engineer-reviewed",
+networkReview: p ? "not-reviewed" : "engineer-reviewed",
       qualifiedReviewer: "CEVOS Sample Reference Baseline",
-      reviewNotes: "Hypothetical baseline review inputs pre-populated for the 2017 Infiniti QX60 demo build.",
+      reviewNotes: p
+  ? `${p.notes} Engineering reviews have not been completed.`
+  : "Hypothetical baseline review inputs pre-populated for the 2017 Infiniti QX60 demo build.",
       inverterDatasheetUrl: "https://example.com",
       inverterDocumentRevision: "Sample-Rev-A",
     });
@@ -883,17 +928,17 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     setEngineeringTraceabilityRecords(createDemoTraceabilityRecords(vehicle, battery, motor));
     setBuildReadinessStatus("Engineering Review");
     setConversionTasks(createDefaultConversionTasks().map((task) => ({
-      ...task,
-      status: "Complete",
-      owner: "Sample Demo Build",
-    })));
-    setConflictDispositions(Object.fromEntries(
-      QX60_CRITICAL_CONFLICTS.map(({ id }) => [id, {
-        status: "Resolved",
-        evidenceReference: "demo://qx60/sample-baseline-disposition",
-      }]),
-    ));
-    setProjectName(`${vehicle.make} ${vehicle.model} Sample Conversion`);
+  ...task,
+  status: p ? "Not Started" : "Complete",
+  owner: "Sample Demo Build",
+})));
+    setConflictDispositions(p ? {} : Object.fromEntries(
+  QX60_CRITICAL_CONFLICTS.map(({ id }) => [id, {
+    status: "Resolved",
+    evidenceReference: "demo://qx60/sample-baseline-disposition",
+  }]),
+));
+    setProjectName((vehicle.year + " " + vehicle.make + " " + vehicle.model + " Sample Conversion"));
     setEditingProjectId(null);
   };
   const saveBuild = async () => {
@@ -960,8 +1005,10 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
   };
   const exportPDFReport = async () => {
     if (!selectedVehicle || !selectedBattery || !selectedMotor) return;
+
     const { default: jsPDF } = await import("jspdf");
     const doc = new jsPDF();
+
     const sections = getConversionReportSections({
       projectName,
       projectStatus: buildReadinessStatus,
@@ -998,9 +1045,10 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
       conflictDispositions,
       acceptanceItems,
     });
+
     renderConversionReport(doc, sections);
     doc.save("CEVOS-Conversion-Report.pdf");
-  };
+    };
 
   return { selectedVehicle, selectedBattery, selectedMotor, performanceTargets, updatePerformanceTarget, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, applyBatteryLayoutPreset, cadPlacementOffsets: getCadPlacementOffsets(weightBalanceInputs), updateCadPlacement, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
 }
