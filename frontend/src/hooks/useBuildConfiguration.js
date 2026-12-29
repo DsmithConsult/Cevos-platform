@@ -1,5 +1,5 @@
 import { EXTRA_DEMO_PRESETS } from "../data/demoPresets";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import batteries from "../data/batteries";
 import motors from "../data/motors";
 import {
@@ -236,35 +236,63 @@ export default function useBuildConfiguration({ allVehicles, catalogVehicles, on
     serviceAccessStatus: "unknown",
     serviceAccessNotes: null,
   });
-  const workhorseComparisons = compareWorkhorsePackages({
-    packages: workhorsePackages,
-    ...workhorseComparisonInputs,
-  });
-  const weightBalanceEstimate = getWeightBalanceEstimate(weightBalanceInputs);
+  const workhorseComparisons = useMemo(
+    () => compareWorkhorsePackages({
+      packages: workhorsePackages,
+      ...workhorseComparisonInputs,
+    }),
+    [workhorsePackages, workhorseComparisonInputs],
+  );
+  const weightBalanceEstimate = useMemo(
+    () => getWeightBalanceEstimate(weightBalanceInputs),
+    [weightBalanceInputs],
+  );
 
   const legacyRangeEstimate = selectedVehicle && selectedBattery
     ? getBatteryRangeEstimate(selectedBattery) : { miles: 0, basis: "not configured", assumptions: [] };
-  const rangeEstimate = selectedVehicle && selectedBattery
-    ? calculateRangeScenarios(selectedBattery, rangeInputs)
-    : { status: "incomplete", errors: ["Select a vehicle and battery."], scenarios: { conservative: null, expected: null, optimistic: null }, assumptions: [] };
+  const rangeEstimate = useMemo(
+    () => (selectedVehicle && selectedBattery
+      ? calculateRangeScenarios(selectedBattery, rangeInputs)
+      : {
+        status: "incomplete",
+        errors: ["Select a vehicle and battery."],
+        scenarios: { conservative: null, expected: null, optimistic: null },
+        assumptions: [],
+      }),
+    [selectedVehicle, selectedBattery, rangeInputs],
+  );
   const estimatedRange = rangeEstimate.scenarios.expected?.rangeMiles ?? null;
-  const conversionCostEstimate = calculateConversionCostScenarios(conversionCostInputs, {
-    usableCapacityKWh: selectedBattery?.usableCapacityKWh,
-  });
+  const conversionCostEstimate = useMemo(
+    () => calculateConversionCostScenarios(conversionCostInputs, {
+      usableCapacityKWh: selectedBattery?.usableCapacityKWh,
+    }),
+    [conversionCostInputs, selectedBattery?.usableCapacityKWh],
+  );
   const estimatedCost = conversionCostEstimate.status !== "invalid"
       && conversionCostEstimate.scenarios.expected.complete
     ? conversionCostEstimate.scenarios.expected.total
     : null;
-  const compatibilityAssessment = getCompatibilityAssessment(
-    selectedVehicle,
-    selectedBattery,
-    selectedMotor,
-    {
+  const compatibilityAssessment = useMemo(
+    () => getCompatibilityAssessment(
+      selectedVehicle,
+      selectedBattery,
+      selectedMotor,
+      {
+        weightBalanceInputs,
+        weightBalanceEstimate,
+        packagingInputs: workhorseComparisonInputs,
+        engineeringInputs: compatibilityEngineeringInputs,
+      },
+    ),
+    [
+      selectedVehicle,
+      selectedBattery,
+      selectedMotor,
       weightBalanceInputs,
       weightBalanceEstimate,
-      packagingInputs: workhorseComparisonInputs,
-      engineeringInputs: compatibilityEngineeringInputs,
-    },
+      workhorseComparisonInputs,
+      compatibilityEngineeringInputs,
+    ],
   );
   const compatibility = compatibilityAssessment.label;
   const currentBuild = {
@@ -977,8 +1005,10 @@ networkReview: p ? "not-reviewed" : "engineer-reviewed",
   };
   const exportPDFReport = async () => {
     if (!selectedVehicle || !selectedBattery || !selectedMotor) return;
+
     const { default: jsPDF } = await import("jspdf");
     const doc = new jsPDF();
+
     const sections = getConversionReportSections({
       projectName,
       projectStatus: buildReadinessStatus,
@@ -1015,9 +1045,10 @@ networkReview: p ? "not-reviewed" : "engineer-reviewed",
       conflictDispositions,
       acceptanceItems,
     });
+
     renderConversionReport(doc, sections);
     doc.save("CEVOS-Conversion-Report.pdf");
-  };
+    };
 
   return { selectedVehicle, selectedBattery, selectedMotor, performanceTargets, updatePerformanceTarget, isDemoBuild, projectName, setProjectName, editingProjectId, projectRevision, saveError, buildReadinessStatus, advanceReadinessStage, readinessEvaluation, projectBlockers, conversionTasks, updateConversionTask, addConversionTask, removeConversionTask, projectBom, updateProjectBomEntry, projectBomLines, updateProjectBomLine, addProjectBomLine, removeProjectBomLine, suppliers, updateSupplier, addSupplier, removeSupplier, quotes, updateQuote, addQuote, removeQuote, conflictDispositions, projectConflicts, updateConflictDisposition, acceptanceItems, updateAcceptanceItem, engineeringTraceabilityRecords, saveEngineeringEvidence, batteries, motors, estimatedRange, batteryRangeEstimate: legacyRangeEstimate, legacyRangeEstimate, rangeEstimate, rangeInputs, updateRangeInput, conversionCostInputs, conversionCostEstimate, updateConversionCostInputField, estimatedCost, compatibility, compatibilityAssessment, compatibilityEngineeringInputs, updateCompatibilityEngineeringInput, engineeringCompletionEntries, updateEngineeringCompletionEntry, completionContextKey, currentBuild, recommendations, bom, weightBalanceInputs, updateWeightBalanceInput, applyBatteryLayoutPreset, cadPlacementOffsets: getCadPlacementOffsets(weightBalanceInputs), updateCadPlacement, updateBatteryConfigurationField, updateMotorConfigurationField, weightBalanceEstimate, workhorsePackages, workhorseComparisonInputs, workhorseComparisons, updateWorkhorsePackage, updateWorkhorseComparisonInput, selectVehicle, setSelectedBattery: selectBattery, setSelectedMotor: selectMotor, setPowertrain, resetProjectForm, loadBuild, loadDemoBuild, saveBuild, exportPDFReport };
 }

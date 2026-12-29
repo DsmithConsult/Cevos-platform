@@ -20,6 +20,7 @@ import useBuildConfiguration from "./hooks/useBuildConfiguration";
 import useProjectManagement from "./hooks/useProjectManagement";
 import { buildSharedProjectConfiguration, getSharedModuleConfiguration, loadProjectRevision } from "./services/projectConfiguration";
 import CadPreparationWorkspace from "./components/CadPreparationWorkspace";
+import GroundReferencedMeasurementWorkspace from "./components/GroundReferencedMeasurementWorkspace";
 import PerformanceSimulatorWorkspace from "./components/PerformanceSimulatorWorkspace";
 import "./styles.css";
 
@@ -73,8 +74,12 @@ export default function App() {
       costDifference: typeof build.currentBuild.cost === "number" && typeof saved.cost === "number"
         ? build.currentBuild.cost - saved.cost
         : null,
-      powerDifference: build.selectedMotor ? build.selectedMotor.power - saved.power : 0,
-      torqueDifference: build.selectedMotor ? build.selectedMotor.torque - saved.torque : 0,
+      powerDifference: build.selectedMotor && Number.isFinite(build.selectedMotor.power) && Number.isFinite(saved.power)
+        ? build.selectedMotor.power - saved.power
+        : null,
+      torqueDifference: build.selectedMotor && Number.isFinite(build.selectedMotor.torque) && Number.isFinite(saved.torque)
+        ? build.selectedMotor.torque - saved.torque
+        : null,
     } : null;
   }, [build.currentBuild, build.selectedMotor, projectManagement.selectedSavedProject]);
   const selectVehicle = (vehicle) => {
@@ -355,6 +360,9 @@ export default function App() {
             ) : (
               <p>Select a vehicle, battery, and motor before opening the 3D CAD &amp; Packaging workspace.</p>
             )
+          )}
+                    {build.selectedVehicle && activeStage === "cad" && (
+            <GroundReferencedMeasurementWorkspace />
           )}
 
           {build.selectedVehicle && activeStage === "tasks" && (

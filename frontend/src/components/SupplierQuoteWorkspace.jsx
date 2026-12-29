@@ -11,6 +11,7 @@ import {
   parseSupplierListing,
 } from "../services/procurement.js";
 import BatterySupplierIntelligencePanel from "./BatterySupplierIntelligencePanel.jsx";
+import MotorSupplierIntelligencePanel from "./MotorSupplierIntelligencePanel.jsx";
 
 export default function SupplierQuoteWorkspace({
   suppliers = [],
@@ -508,6 +509,12 @@ export default function SupplierQuoteWorkspace({
   });
   
 }} />
+      <MotorSupplierIntelligencePanel
+        suppliers={suppliers}
+        quotes={quotes}
+        onAddSupplier={onAddSupplier}
+        onAddQuote={onAddQuote}
+      />
       {onNavigate && (
         <footer className="procurement-actions">
           <button type="button" onClick={() => onNavigate("bom")}>Review BOM</button>
