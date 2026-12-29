@@ -81,8 +81,8 @@ export default function App() {
     build.selectVehicle(vehicle);
     setActiveStage("selection");
   };
-  const loadDemoBuild = () => {
-    build.loadDemoBuild();
+  const loadDemoBuild = (presetKey = "qx60") => {
+    build.loadDemoBuild(presetKey);
     setActiveStage("selection");
   };
   const loadSavedBuild = (project) => {
@@ -173,7 +173,7 @@ export default function App() {
       <p className="app-header-intro">Explore conversion planning with the 2017 Infiniti QX60 reference build or choose another vehicle.</p>
       {build.isDemoBuild && (
         <p className="sample-demo-banner" role="status">
-          Sample Demo Build: Hypothetical 2017 Infiniti QX60 conversion demonstrating end-to-end C-EVOS planning.
+          Sample Demo Build: Hypothetical {build.selectedVehicle ? (build.selectedVehicle.year + " " + build.selectedVehicle.make + " " + build.selectedVehicle.model) : "2017 Infiniti QX60"} conversion demonstrating end-to-end C-EVOS planning.
         </p>
       )}
       {showFleetOverview && (
